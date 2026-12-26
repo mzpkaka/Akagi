@@ -150,7 +150,7 @@ def hud_row(name: str, response: dict | None) -> dict:
             "label": name,
             "value": "Unavailable",
             "note": (
-                "Offline replay only · not available in live online matches"
+                "Local MJAI bridge not configured or no response"
                 if name == "Epsilon-Prism v2"
                 else "Backend not configured or no response"
             ),
