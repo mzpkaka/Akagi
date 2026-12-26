@@ -303,7 +303,11 @@ public final class AkagiMjaiBridge4p {
   }
 
   private String tile(int type, boolean red) {
-    String name = Tile.name(type);
+    if (type >= 27) {
+      String[] honors = {"E", "S", "W", "N", "P", "F", "C"};
+      return honors[type - 27];
+    }
+    String name = Integer.toString(type % 9 + 1) + "mps".charAt(type / 9);
     return red && Tile.canBeAka(type) ? name + "r" : name;
   }
 
