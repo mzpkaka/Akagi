@@ -69,14 +69,20 @@ def main() -> int:
 
     dest.mkdir(parents=True, exist_ok=True)
     archive = dest / runtime_asset
-    print(f"Downloading {runtime_asset}...")
-    download(assets[runtime_asset]["browser_download_url"], archive, assets[runtime_asset].get("digest"))
     runtime_dir.mkdir(parents=True, exist_ok=True)
-    if runtime_asset.endswith(".zip"):
-        safe_extract_zip(archive, runtime_dir)
+    existing_cli = next(iter(runtime_dir.rglob(executable)), None)
+    if existing_cli is not None:
+        print(f"Runtime already present: {existing_cli}")
     else:
-        safe_extract_tar(archive, runtime_dir)
-    archive.unlink()
+        print(f"Downloading {runtime_asset}...")
+        download(assets[runtime_asset]["browser_download_url"], archive, assets[runtime_asset].get("digest"))
+        try:
+            if runtime_asset.endswith(".zip"):
+                safe_extract_zip(archive, runtime_dir)
+            else:
+                safe_extract_tar(archive, runtime_dir)
+        finally:
+            archive.unlink(missing_ok=True)
 
     model_dir.mkdir(parents=True, exist_ok=True)
     for name in required[1:]:
