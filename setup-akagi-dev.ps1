@@ -72,7 +72,7 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     $gitCandidates = @(
         (Join-Path $env:ProgramFiles "Git\cmd\git.exe"),
         (Join-Path $env:ProgramFiles "Git\bin\git.exe"),
-        (Join-Path \${env:ProgramFiles(x86)} "Git\cmd\git.exe")
+        (Join-Path ${env:ProgramFiles(x86)} "Git\cmd\git.exe")
     )
     $gitExe = $gitCandidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
     if ($gitExe) {
