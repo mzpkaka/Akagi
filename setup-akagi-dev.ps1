@@ -31,11 +31,13 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     # Do not make the bootstrap depend on winget: install Git for Windows directly.
     if (-not $gitInstalled) {
         Write-Host "Falling back to the official Git for Windows installer..." -ForegroundColor Yellow
-        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/git-for-windows/git/releases/latest" -Headers @{ "User-Agent" = "Akagi-Dev-Setup" }
-        $asset = $release.assets | Where-Object { $_.name -match "^Git-.*-64-bit\.exe$" } | Select-Object -First 1
-        if (-not $asset) { throw "Could not find the official Git for Windows x64 installer." }
-        $installer = Join-Path $env:TEMP $asset.name
-        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $installer
+        # git-scm.com redirects directly to the current official Git for Windows installer.
+        # This avoids the GitHub Releases API and its unauthenticated rate limits.
+        $installer = Join-Path $env:TEMP "Git-for-Windows-64-bit.exe"
+        Invoke-WebRequest -Uri "https://git-scm.com/download/win" -OutFile $installer -MaximumRedirection 10
+        if (-not (Test-Path $installer) -or (Get-Item $installer).Length -lt 10MB) {
+            throw "The official Git for Windows download did not return a valid installer. Download it manually from https://git-scm.com/download/win"
+        }
         $process = Start-Process -FilePath $installer -ArgumentList "/VERYSILENT", "/NORESTART", "/SP-", "/SUPPRESSMSGBOXES" -Wait -PassThru
         Remove-Item $installer -Force -ErrorAction SilentlyContinue
         if ($process.ExitCode -ne 0) { throw "Git for Windows installer failed with exit code $($process.ExitCode)." }
