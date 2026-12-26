@@ -66,6 +66,8 @@ def check_mode(mode: str) -> None:
     classpath = os.pathsep.join((str(bridge), str(runtime)))
     env = os.environ.copy()
     env["AKAGI_PLAYER_ID"] = "0"
+    env["PYTORCH_VERSION"] = "2.11.0"
+    env["PYTORCH_FLAVOR"] = "cpu"
     names = ["Akagi", "P1", "P2"] + (["P3"] if players == 4 else [])
     scores = [35000, 35000, 35000] if players == 3 else [25000] * 4
     own_hand = (
