@@ -1,5 +1,6 @@
 """Unit tests for the ensemble's one-row-per-model HUD contract."""
 import importlib.util
+import threading
 from pathlib import Path
 import unittest
 
@@ -52,6 +53,24 @@ class EnsembleBotTests(unittest.TestCase):
         finally:
             MODULE.CONFIG = previous
 
+    def test_backend_reader_times_out_without_blocking_worker_pool(self):
+        release = threading.Event()
+
+        class SlowStream:
+            def readline(self):
+                release.wait(timeout=1)
+                return '{"type":"none"}\\n'
+
+        try:
+            with self.assertRaises(TimeoutError):
+                MODULE._readline_with_timeout(SlowStream(), timeout=0.01)
+        finally:
+            release.set()
+
+    def test_backend_reader_returns_complete_line(self):
+        from io import StringIO
+        line = '{"type":"none"}\\n'
+        self.assertEqual(MODULE._readline_with_timeout(StringIO(line)), line)
     def test_player_count_detected_from_start_kyoku(self):
         self.assertEqual(MODULE.player_count([
             {"type": "start_kyoku", "scores": [35000, 35000, 35000]}
