@@ -1,4 +1,4 @@
-"""One-shot installer for the supported live backends (Mortal + Mikiri).
+"""One-shot installer for Mortal, Epsilon-Prism v2 and Mikiri local analysis.
 
 Run from this folder with Python 3.12:
     python install_all.py
@@ -68,14 +68,18 @@ def main() -> int:
     print("\n[1/2] Installing Mortal 3P + 4P and their isolated environments...")
     run("install_mortal.py", str(ROOT / "backends"), env=env)
 
-    print("\n[2/2] Installing Mikiri runtime + 3P/4P model files...")
+    print("\n[2/3] Installing Mikiri runtime + 3P/4P model files...")
     run("install_mikiri.py", str(ROOT / "models" / "mikiri"), env=env)
+
+    print("\n[3/3] Building the local Epsilon MJAI bridge and installing 3P/4P snapshots...")
+    run("install_epsilon.py", env=env)
 
     print("\nInstallation complete.")
     print(f"  Mortal weights/runtime: {ROOT / 'backends'}")
     print(f"  Mikiri runtime/weights: {ROOT / 'models' / 'mikiri'}")
     print("The Ensemble bot auto-discovers these files; no backend command paths are required.")
-    print("Epsilon-Prism v2 remains separate from live online matches; offline replay analysis is a separate workflow.")
+    print(f"  Epsilon runtime/models: {ROOT / 'models' / 'epsilon'}")
+    print("Epsilon is enabled here only as a local self-play analysis backend; no model action is executed.")
     return 0
 
 
