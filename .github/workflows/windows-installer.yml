@@ -90,13 +90,30 @@ jobs:
 
       - name: Install NSIS
         shell: pwsh
-        run: choco install nsis --yes --no-progress
+        run: |
+          choco install nsis --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "NSIS installation via Chocolatey failed." }
+          $candidates = @(
+            "${env:ProgramFiles(x86)}\NSIS\makensis.exe",
+            "${env:ProgramFiles}\NSIS\makensis.exe",
+            "${env:ChocolateyInstall}\lib\nsis\tools\makensis.exe"
+          )
+          $makensis = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+          if (-not $makensis) {
+            $found = Get-ChildItem "${env:ProgramFiles(x86)}", "${env:ProgramFiles}", "${env:ChocolateyInstall}\lib" -Filter makensis.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $makensis = $found.FullName }
+          }
+          if (-not $makensis) { throw "NSIS installed but makensis.exe was not found in standard installation locations." }
+          "MAKENSIS_PATH=$makensis" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "NSIS compiler: $makensis"
 
       - name: Build self-extracting setup executable
         shell: pwsh
         run: |
-          $makensis = (Get-Command makensis.exe -ErrorAction Stop).Source
-          & $makensis /V3 scripts/akagi-windows-installer.nsi
+          if (-not $env:MAKENSIS_PATH -or -not (Test-Path $env:MAKENSIS_PATH)) {
+            throw "NSIS compiler path is missing or invalid: $env:MAKENSIS_PATH"
+          }
+          & $env:MAKENSIS_PATH /V3 scripts/akagi-windows-installer.nsi
           if ($LASTEXITCODE -ne 0) { throw "NSIS compilation failed." }
           $setup = Get-Item "dist/Akagi-Three-Model-Setup.exe"
           Write-Host "Created $($setup.FullName) ($([math]::Round($setup.Length / 1MB, 1)) MB)"
