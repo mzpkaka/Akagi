@@ -296,6 +296,12 @@ public final class AkagiMjaiBridge {
     item.addProperty("value", String.format(Locale.ROOT, "%.1f%%", evaluation.probabilities()[index] * 100.0));
     item.addProperty("prob", evaluation.probabilities()[index]);
     item.addProperty("type", type);
+    if (action.type() == Action.Type.CHI || action.type() == Action.Type.PON
+        || action.type() == Action.Type.DAIMINKAN || action.type() == Action.Type.RON_AGARI) {
+      int target = live.view().last().seat();
+      item.addProperty("target", target);
+      response.addProperty("target", target);
+    }
     JsonArray pais = tilesFor(action, code);
     if (!pais.isEmpty()) item.add("pais", pais);
     int[] values = new int[4];
