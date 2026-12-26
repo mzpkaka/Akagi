@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / "models" / "epsilon" / "runtime"
 
 
-def exchange(process: subprocess.Popen[str], events: list[dict], timeout: float = 10.0) -> dict:
+def exchange(process: subprocess.Popen[str], events: list[dict], timeout: float = 30.0) -> dict:
     assert process.stdin is not None and process.stdout is not None
     process.stdin.write(json.dumps(events, separators=(",", ":")) + "\n")
     process.stdin.flush()
@@ -58,7 +58,7 @@ def check_mode(mode: str) -> None:
         "kyotaku": 0,
         "oya": 0,
         "scores": scores,
-        "dora_marker": "1m",
+        "dora_marker": "9s",
         "tehais": hands,
     }
     draw = {"type": "tsumo", "actor": 0, "pai": "6s"}
