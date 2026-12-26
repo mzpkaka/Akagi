@@ -265,7 +265,12 @@ public final class AkagiMjaiBridge3p {
   private JsonObject suggestion() {
     if (ended || live == null || live.decisions().size() == 0) return none();
     CompletableFuture<Policy> pending = policies.get(variant);
-    if (pending == null || !pending.isDone() || pending.isCompletedExceptionally()) return none();
+    if (pending == null || !pending.isDone()) return none();
+    if (pending.isCompletedExceptionally()) {
+      try { pending.join(); }
+      catch (Exception failure) { System.err.println("[epsilon] model load failed: " + failure.getMessage()); }
+      return none();
+    }
     try {
       Policy policy = pending.getNow(null);
       if (policy == null) return none();
