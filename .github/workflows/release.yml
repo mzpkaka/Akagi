@@ -165,11 +165,29 @@ jobs:
         shell: bash
         run: bash scripts/package-zip.sh "${{ matrix.target }}"
 
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ env.APP_VERSION }}
+        run: |
+          choco install innosetup --no-progress -y
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
+          $env:APP_VERSION = $version
+          $env:SOURCE_DIR = (Resolve-Path "dist/staging/akagi-$version-windows-x64").Path
+          $env:OUTPUT_DIR = (Resolve-Path "dist").Path
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+          & $iscc "scripts/installer-windows.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: akagi-${{ matrix.target }}
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/*.exe
           if-no-files-found: error
           retention-days: 14
 
