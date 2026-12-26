@@ -1,6 +1,5 @@
 package com.epsilon.reviewer;
 
-import ai.djl.Device;
 import com.epsilon.agent.observe.Observation;
 import com.epsilon.agent.observe.ObservationBatch;
 import com.epsilon.agent.observe.ObservationWriter;
@@ -254,7 +253,7 @@ public final class AkagiMjaiBridge {
   }
 
   private JsonObject suggestion() {
-    if (live == null || live.decisions().size() == 0) return none();
+    if (ended || live == null || live.decisions().size() == 0) return none();
     CompletableFuture<Policy> pending = policies.get(variant);
     if (pending == null || !pending.isDone() || pending.isCompletedExceptionally()) return none();
     try {
@@ -332,18 +331,16 @@ public final class AkagiMjaiBridge {
   }
 
   private String label(Action action) {
-    String tile = action.tile() >= 0 && action.tile() < Tiles.KINDS
-        ? Face.of(action.tile(), action.selection().red()).mjai() : "";
     return switch (action.type()) {
-      case DAHAI -> "Discard " + tile;
-      case RIICHI_DAHAI -> "Riichi · discard " + tile;
+      case DAHAI -> "Discard " + Face.of(action.tile(), action.selection().red()).mjai();
+      case RIICHI_DAHAI -> "Riichi · discard " + Face.of(action.tile(), action.selection().red()).mjai();
       case TSUMO_AGARI -> "Tsumo";
       case RON_AGARI -> "Ron";
       case CHI -> "Chi " + Face.of(action.base(), false).mjai() + "…";
-      case PON -> "Pon " + tile;
-      case DAIMINKAN -> "Open kan " + tile;
-      case ANKAN -> "Closed kan " + tile;
-      case KAKAN -> "Added kan " + tile;
+      case PON -> "Pon " + Face.of(action.tile(), action.selection().red()).mjai();
+      case DAIMINKAN -> "Open kan " + Face.of(action.tile(), false).mjai();
+      case ANKAN -> "Closed kan " + Face.of(action.tile(), false).mjai();
+      case KAKAN -> "Added kan " + Face.of(action.tile(), false).mjai();
       case NUKI -> "Kita North";
       case PASS -> "Pass";
       case KYUSHU_KYUHAI -> "Nine terminals";
