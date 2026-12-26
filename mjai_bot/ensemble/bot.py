@@ -32,7 +32,7 @@ PROCESS_COMMANDS: dict[str, str | None] = {name: None for name in NAMES}
 def command_for(name: str, players: int) -> str:
     base = COMMAND_KEYS[name]
     suffix = "3p" if players == 3 else "4p"
-    return str(CONFIG.get(f"{base}_{suffix}", CONFIG.get(base, ""))).strip()
+    return str(CONFIG.get(f"{base}_{suffix}") or CONFIG.get(base, "")).strip()
 
 
 def stop_backend(name: str) -> None:
