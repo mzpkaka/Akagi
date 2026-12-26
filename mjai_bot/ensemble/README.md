@@ -1,13 +1,8 @@
 # Three-model ensemble host
 
-This is one Akagi bot slot. Mortal is the only live action source; Mikiri is
-advisory. Epsilon-Prism v2 is reserved for a separately implemented offline
-replay workflow and is not started from live online match events.
+This Akagi bot slot is **analysis-only**. It never returns a model's selected action for execution and never automates discards, calls, or riichi decisions. It consumes the same batched MJAI event stream for all configured analysis backends and returns only HUD metadata (`type: none`).
 
-The HUD reads only each active backend's first candidate. Identical
-recommendations are merged into one row and the row label lists every agreeing
-model (for example, `Mortal + Mikiri`). Different recommendations remain
-separate rows.
+Mortal, Epsilon-Prism v2, and Mikiri each contribute their own top-1 suggestion. Identical top-1 actions are grouped into one row with all contributing model names; different actions remain separate. There is no voting threshold, consensus status, or preferred executor.
 
 ## One-shot installation
 
@@ -19,18 +14,13 @@ python install_all.py
 
 The installer:
 - Installs `uv` automatically if it is missing.
-- Downloads the official Mortal 3P/4P archives, verifies their SHA-256
-  digests, and prepares isolated Python environments.
+- Downloads the official Mortal 3P/4P archives, verifies their SHA-256 digests, and prepares isolated Python environments.
 - Downloads the official Mikiri v2613 x64 runtime and its 3P/4P weights.
 - Places all files under this bot folder.
 
-Supported installer platforms are Windows x64 and Linux x64. Mortal's
-published libriichi packages require Python 3.12. PyTorch downloads can be
-large. Keep the Mikiri `MODEL-LICENSE.txt` beside its model files.
+Supported installer platforms are Windows x64 and Linux x64. Mortal's published libriichi packages require Python 3.12. PyTorch downloads can be large. Keep the Mikiri `MODEL-LICENSE.txt` beside its model files.
 
-After installation, the bot auto-discovers Mortal and Mikiri. You do not need
-to paste executable paths into the bot settings. Optional explicit command
-settings still override the discovered defaults.
+After installation, the bot auto-discovers Mortal and Mikiri. You do not need to paste executable paths into the bot settings. Optional explicit command settings still override the discovered defaults.
 
 ## Model folders
 
@@ -48,33 +38,19 @@ ensemble/
       MODEL-LICENSE.txt
 ```
 
-If you replace a weight file with a compatible model using the same expected
-filename, the next game will load that file. Keep 3P and 4P weights in their
-matching slots.
-
 ## Epsilon-Prism v2
 
-The upstream Prism v760 (4P) and u3-v413 (3P) release notes explicitly say not
-to use the model to view AI decisions or automate play during online matches
-against people, including online mahjong services, or tournaments. The notice
-does not make an exception for private rooms. Therefore Epsilon is deliberately
-not wired to the live online HUD, even behind an enable switch.
+Epsilon is intended for local self-play analysis in this development branch. Configure `epsilon_command` with a local bridge that implements the ensemble's persistent MJAI JSONL subprocess protocol (one event-array line in, one JSON object line out).
 
-A separate offline replay-analysis adapter and its unified Java/policy runtime
-installer have not yet been completed. This repository does not currently
-claim Epsilon is installed or operational. When the offline workflow is added,
-it can have its own enable/disable setting without forwarding live match data.
+The official Epsilon Reviewer desktop application is not itself such a bridge, and this repository does **not yet include a verified MJAI-to-Prism state adapter**. Do not treat setting the command to the Reviewer executable as a working integration. The actual Epsilon adapter and model installation remain outstanding; no Epsilon recommendation is fabricated when it is unavailable.
 
 ## Runtime and HUD behavior
 
-- Mortal alone controls the actual reaction returned to Akagi.
-- Mikiri is advisory only.
-- Exactly one top-1 candidate is read from each active backend.
-- Matching action type, tile(s), and target are merged; all agreeing model
-  names are shown in the row label.
-- Different actions remain separate.
-- Unavailable backends are reported as unavailable; no recommendation is
-  fabricated.
+- All three models are advisory only; no model action is sent to the game for execution.
+- Exactly one top-1 candidate is read from each responding backend.
+- Matching action type, tile(s), and target are grouped; the row label lists the contributing model names.
+- Different actions remain separate, without a consensus/no-consensus marker.
+- Unavailable backends are reported as unavailable; no recommendation is fabricated.
 
 Run unit tests with:
 
@@ -82,5 +58,4 @@ Run unit tests with:
 python -m unittest discover -s . -p 'test_*.py' -v
 ```
 
-The unit tests validate host logic with fixtures. They do not replace
-end-to-end testing with the official model binaries and weights.
+The unit tests validate host logic with fixtures. They do not replace end-to-end testing with the official model binaries and weights.
