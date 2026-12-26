@@ -22,5 +22,5 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Download official Epsilon release runtimes and compile both Akagi bridges
-        run: python mjai_bot/ensemble/install_epsilon.py --build-only
+      - name: Install official Epsilon runtimes and snapshots; compile both Akagi bridges
+        run: python mjai_bot/ensemble/install_epsilon.py
