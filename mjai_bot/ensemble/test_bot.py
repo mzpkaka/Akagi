@@ -53,6 +53,30 @@ class EnsembleBotTests(unittest.TestCase):
         finally:
             MODULE.CONFIG = previous
 
+    def test_epsilon_bridge_is_auto_discovered_after_install(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        previous_config = MODULE.CONFIG
+        previous_dir = MODULE.BOT_DIR
+        try:
+            with TemporaryDirectory() as temp:
+                MODULE.CONFIG = {}
+                MODULE.BOT_DIR = Path(temp)
+                runtime = Path(temp) / "models" / "epsilon" / "runtime"
+                runtime.mkdir(parents=True)
+                (runtime / "epsilon-akagi-bridge.jar").touch()
+                (runtime / "epsilon-reviewer.jar").touch()
+                with patch.object(MODULE.shutil, "which", return_value="java"):
+                    argv = MODULE.shlex.split(MODULE.command_for("Epsilon-Prism v2", 4))
+                self.assertEqual(argv[0], "java")
+                self.assertEqual(argv[1], "-cp")
+                self.assertIn("epsilon-akagi-bridge.jar", argv[2])
+                self.assertEqual(argv[3], "com.epsilon.reviewer.AkagiMjaiBridge")
+        finally:
+            MODULE.CONFIG = previous_config
+            MODULE.BOT_DIR = previous_dir
+
     def test_analysis_reply_never_returns_a_model_action(self):
         reply = MODULE.analysis_reply({
             "Mortal": {"type": "dahai", "pai": "5m"},
