@@ -88,6 +88,8 @@ public final class AkagiMjaiBridge {
   }
 
   private void readSettings() {
+    discoverModel(Variant.TENHOU_4P, Path.of("models", "epsilon", "models", "4p"));
+    discoverModel(Variant.TENHOU_3P, Path.of("models", "epsilon", "models", "3p"));
     String configPath = System.getenv("AKAGI_BOT_CONFIG");
     if (configPath == null || configPath.isBlank()) return;
     try {
@@ -100,6 +102,13 @@ public final class AkagiMjaiBridge {
       }
     } catch (Exception failure) {
       System.err.println("[epsilon] cannot read Akagi settings: " + failure.getMessage());
+    }
+  }
+
+  private void discoverModel(Variant variant, Path candidate) {
+    if (Files.isRegularFile(candidate.resolve("policy.json"))
+        && Files.isRegularFile(candidate.resolve("m0").resolve("model.json"))) {
+      modelPaths.put(variant, candidate.toString());
     }
   }
 
