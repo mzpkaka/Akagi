@@ -22,7 +22,10 @@ def exchange(process: subprocess.Popen[str], events: list[dict], timeout: float 
     line = process.stdout.readline()
     if not line:
         raise RuntimeError(f"Epsilon bridge exited with code {process.poll()}")
-    value = json.loads(line)
+    try:
+        value = json.loads(line)
+    except json.JSONDecodeError as failure:
+        raise RuntimeError(f"Bridge stdout was not one JSON line: {line!r}") from failure
     if not isinstance(value, dict):
         raise ValueError("Epsilon bridge returned a non-object response")
     return value
