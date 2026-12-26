@@ -17,7 +17,26 @@ help = "Persistent MJAI JSONL adapter command."
 type = "string"
 label = "Epsilon local MJAI bridge command"
 default = ""
-help = "Optional local-only JSONL bridge. The official Reviewer GUI is not itself an MJAI subprocess adapter."
+help = "Leave blank to auto-discover the locally installed Epsilon MJAI bridge. Local self-play analysis only."
+
+
+[settings.epsilon_model_4p]
+type = "string"
+label = "Epsilon 4-player snapshot"
+default = ""
+help = "Optional override. Leave blank to use models/epsilon/models/4p."
+
+[settings.epsilon_model_3p]
+type = "string"
+label = "Epsilon 3-player snapshot"
+default = ""
+help = "Optional override. Leave blank to use models/epsilon/models/3p."
+
+[settings.epsilon_device]
+type = "string"
+label = "Epsilon inference device"
+default = "cpu"
+help = "Use cpu or a DJL device such as gpu0. CPU is the safe default."
 
 [settings.mikiri_command]
 type = "string"
