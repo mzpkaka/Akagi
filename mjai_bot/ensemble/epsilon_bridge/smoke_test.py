@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import json
 import os
-import select
+import queue
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -12,23 +13,44 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / "models" / "epsilon" / "runtime"
 
 
-def exchange(process: subprocess.Popen[str], events: list[dict], timeout: float = 30.0) -> dict:
-    assert process.stdin is not None and process.stdout is not None
-    process.stdin.write(json.dumps(events, separators=(",", ":")) + "\n")
+def start_stdout_reader(process: subprocess.Popen[str]) -> queue.Queue[str]:
+    if process.stdout is None:
+        raise RuntimeError("Epsilon bridge stdout pipe is unavailable")
+    lines: queue.Queue[str] = queue.Queue()
+
+    def read_lines() -> None:
+        for line in process.stdout:
+            lines.put(line)
+
+    threading.Thread(target=read_lines, name="epsilon-smoke-stdout", daemon=True).start()
+    return lines
+
+
+def exchange(
+    process: subprocess.Popen[str],
+    lines: queue.Queue[str],
+    events: list[dict],
+    timeout: float = 30.0,
+) -> dict:
+    assert process.stdin is not None
+    process.stdin.write(json.dumps(events, separators=(",", ":")) + "\\n")
     process.stdin.flush()
-    ready, _, _ = select.select([process.stdout], [], [], timeout)
-    if not ready:
-        raise TimeoutError("Epsilon bridge did not answer within the smoke-test timeout")
-    line = process.stdout.readline()
-    if not line:
-        raise RuntimeError(f"Epsilon bridge exited with code {process.poll()}")
-    try:
-        value = json.loads(line)
-    except json.JSONDecodeError as failure:
-        raise RuntimeError(f"Bridge stdout was not one JSON line: {line!r}") from failure
-    if not isinstance(value, dict):
-        raise ValueError("Epsilon bridge returned a non-object response")
-    return value
+    deadline = time.monotonic() + timeout
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Epsilon bridge did not return a JSON response")
+        try:
+            line = lines.get(timeout=remaining)
+        except queue.Empty as failure:
+            raise TimeoutError("Epsilon bridge did not return a JSON response") from failure
+        try:
+            value = json.loads(line)
+        except json.JSONDecodeError:
+            # Epsilon's logback appender may retain the original System.out.
+            continue
+        if isinstance(value, dict):
+            return value
 
 
 def check_mode(mode: str) -> None:
@@ -77,12 +99,13 @@ def check_mode(mode: str) -> None:
         encoding="utf-8",
         bufsize=1,
     )
+    lines = start_stdout_reader(process)
     deadline = time.monotonic() + 240
     try:
-        exchange(process, [start_game])
+        exchange(process, lines, [start_game])
         while time.monotonic() < deadline:
-            exchange(process, [start_round])
-            reply = exchange(process, [draw])
+            exchange(process, lines, [start_round])
+            reply = exchange(process, lines, [draw])
             items = ((reply.get("meta") or {}).get("show") or {}).get("items") or []
             if items:
                 print(f"Epsilon {mode} Top-1 smoke test passed: {items[0].get('label')}")
