@@ -23,9 +23,16 @@ BOOTSTRAP_ENV = ROOT / ".installer-venv"
 
 
 def ensure_uv() -> str:
+    configured = os.environ.get("UV")
+    if configured and Path(configured).is_file():
+        return configured
     found = shutil.which("uv")
     if found:
         return found
+    if os.name == "nt":
+        bundled = ROOT.parent.parent / "runtime" / "uv" / "x86_64-pc-windows-msvc" / "uv.exe"
+        if bundled.is_file():
+            return str(bundled)
 
     scripts = BOOTSTRAP_ENV / ("Scripts" if os.name == "nt" else "bin")
     executable = scripts / ("uv.exe" if os.name == "nt" else "uv")
