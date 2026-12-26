@@ -75,4 +75,12 @@ Run host unit tests with:
 python -m unittest discover -s . -p 'test_*.py' -v
 ```
 
-These tests validate host logic with fixtures. End-to-end validation with official model binaries and weights is still required on the local machine.
+After installing the official Mortal 3P/4P model assets, run its real CPU inference smoke test:
+
+```sh
+python smoke_test_mortal.py
+```
+
+You can test one mode with `python smoke_test_mortal.py 3p` or `python smoke_test_mortal.py 4p`. This starts the installed Mortal subprocess, feeds a small legal MJAI round fixture, and verifies that the model returns a non-empty recommendation. It does not execute the returned action in a game. The optional test may take several minutes while PyTorch and the model initialize.
+
+The host unit tests use fixtures; the real Mortal inference smoke test requires the downloaded official runtimes and weights.
