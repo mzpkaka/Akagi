@@ -48,8 +48,9 @@ def _default_mortal_command(players: int) -> str:
 
 def _default_epsilon_command(players: int) -> str:
     runtime = BOT_DIR / "models" / "epsilon" / "runtime"
-    bundled_java = runtime / "jdk" / "bin" / ("java.exe" if os.name == "nt" else "java")
-    java = str(bundled_java) if bundled_java.is_file() else shutil.which("java")
+    jdk_root = runtime / "jdk"
+    bundled_java = next(jdk_root.rglob("java.exe" if os.name == "nt" else "java"), None) if jdk_root.is_dir() else None
+    java = str(bundled_java) if bundled_java is not None else shutil.which("java")
     mode = "3p" if players == 3 else "4p"
     bridge = runtime / f"epsilon-akagi-bridge-{mode}.jar"
     epsilon = runtime / f"epsilon-prism-{mode}-all.jar"
