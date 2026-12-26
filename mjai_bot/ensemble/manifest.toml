@@ -13,12 +13,7 @@ label = "Mortal MJAI command"
 default = ""
 help = "Persistent MJAI JSONL adapter command."
 
-[settings.epsilon_command]
-type = "string"
-label = "Epsilon-Prism v2 MJAI command"
-default = ""
-help = "Adapter configured with Epsilon-Prism v2 weights."
-
+# Epsilon-Prism v2 is intentionally offline-only; it has no live command setting.
 [settings.mikiri_command]
 type = "string"
 label = "Mikiri MJAI command"
