@@ -1,39 +1,95 @@
 """Three-model MJAI ensemble host for Akagi."""
 from __future__ import annotations
-import concurrent.futures, json, os, shlex, subprocess, sys, threading
+
+import concurrent.futures
+import json
+import os
+import shlex
+import subprocess
+import sys
+import threading
 from pathlib import Path
 
 NAMES = ("Mortal", "Epsilon-Prism v2", "Mikiri")
-cfg_path = os.environ.get("AKAGI_BOT_CONFIG")
+COMMAND_KEYS = {
+    "Mortal": "mortal_command",
+    "Epsilon-Prism v2": "epsilon_command",
+    "Mikiri": "mikiri_command",
+}
 try:
-    CONFIG = json.loads(Path(cfg_path).read_text(encoding="utf-8")) if cfg_path else {}
+    config_path = os.environ.get("AKAGI_BOT_CONFIG")
+    CONFIG = json.loads(Path(config_path).read_text(encoding="utf-8")) if config_path else {}
 except Exception as exc:
     print(f"[ensemble] config error: {exc}", file=sys.stderr)
     CONFIG = {}
+
 POOL = concurrent.futures.ThreadPoolExecutor(max_workers=6)
 LOCKS = {name: threading.Lock() for name in NAMES}
-PROCESSES = {name: None for name in NAMES}
-COMMAND_KEYS = {"Mortal": "mortal_command", "Epsilon-Prism v2": "epsilon_command", "Mikiri": "mikiri_command"}
+PROCESSES: dict[str, subprocess.Popen[str] | None] = {name: None for name in NAMES}
+PROCESS_COMMANDS: dict[str, str | None] = {name: None for name in NAMES}
 
-def ask_backend(name, events):
+
+def command_for(name: str, players: int) -> str:
+    base = COMMAND_KEYS[name]
+    suffix = "3p" if players == 3 else "4p"
+    return str(CONFIG.get(f"{base}_{suffix}", CONFIG.get(base, ""))).strip()
+
+
+def stop_backend(name: str) -> None:
+    proc = PROCESSES[name]
+    if proc is not None and proc.poll() is None:
+        try:
+            proc.terminate()
+            proc.wait(timeout=1)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+    PROCESSES[name] = None
+    PROCESS_COMMANDS[name] = None
+
+
+def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
     with LOCKS[name]:
-        command = str(CONFIG.get(COMMAND_KEYS[name], "")).strip()
+        command = command_for(name, players)
         if not command:
+            stop_backend(name)
             return None
+
         proc = PROCESSES[name]
+        if proc is not None and proc.poll() is None and PROCESS_COMMANDS[name] != command:
+            stop_backend(name)
+            proc = None
         if proc is None or proc.poll() is not None:
             try:
-                proc = subprocess.Popen(shlex.split(command), stdin=subprocess.PIPE,
-                    stdout=subprocess.PIPE, stderr=None, text=True, encoding="utf-8", bufsize=1)
+                argv = shlex.split(command)
+                if argv and argv[0].lower() in ("python", "python3"):
+                    argv[0] = sys.executable
+                proc = subprocess.Popen(
+                    argv,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=None,
+                    text=True,
+                    encoding="utf-8",
+                    bufsize=1,
+                )
                 PROCESSES[name] = proc
+                PROCESS_COMMANDS[name] = command
             except Exception as exc:
                 print(f"[ensemble] start {name}: {exc}", file=sys.stderr)
+                PROCESSES[name] = None
+                PROCESS_COMMANDS[name] = None
                 return None
+
         try:
+            if proc.stdin is None or proc.stdout is None:
+                raise RuntimeError("backend pipes are unavailable")
             proc.stdin.write(json.dumps(events, separators=(",", ":")) + "\n")
             proc.stdin.flush()
-            future = POOL.submit(proc.stdout.readline)
-            line = future.result(timeout=4.0)
+            read = POOL.submit(proc.stdout.readline)
+            line = read.result(timeout=4.0)
             if not line:
                 raise RuntimeError("backend closed stdout")
             response = json.loads(line)
@@ -42,67 +98,105 @@ def ask_backend(name, events):
             return response
         except Exception as exc:
             print(f"[ensemble] {name}: {exc}", file=sys.stderr)
-            try: proc.kill()
-            except Exception: pass
-            PROCESSES[name] = None
+            stop_backend(name)
             return None
 
-def hud_row(name, response):
+
+def hud_row(name: str, response: dict | None) -> dict:
     if not response:
-        return {"label": name, "value": "Unavailable", "note": "Backend not configured or no response"}
-    action = {k:v for k,v in response.items() if k not in ("meta", "debug")}
+        return {
+            "label": name,
+            "value": "Unavailable",
+            "note": "Backend not configured or no response",
+        }
+    action = {key: value for key, value in response.items() if key not in ("meta", "debug")}
     kind = action.get("type", "none")
-    label = (f"Discard {action.get('pai')}" if kind == "dahai" else
-             f"Riichi · discard {action.get('pai')}" if kind == "reach_dahai" else
-             "Pass / no action" if kind == "none" else kind.replace("_", " ").title())
+    fallback = (
+        f"Discard {action.get('pai')}" if kind == "dahai" else
+        f"Riichi · discard {action.get('pai')}" if kind == "reach_dahai" else
+        "Pass / no action" if kind == "none" else
+        kind.replace("_", " ").title()
+    )
     show = (response.get("meta") or {}).get("show") or {}
     items = show.get("items") or []
     first = items[0] if items and isinstance(items[0], dict) else {}
-    row = {"label": name, "value": first.get("value") or kind,
-           "note": first.get("label") or label}
-    if first.get("note"): row["note"] += " · " + str(first["note"])
-    if first.get("pais"): row["pais"] = first["pais"]
-    elif action.get("pai"): row["pais"] = [action["pai"]]
+    row = {
+        "label": name,
+        "value": first.get("value") or kind,
+        "note": first.get("label") or fallback,
+    }
+    if first.get("note"):
+        row["note"] += " · " + str(first["note"])
+    if first.get("pais"):
+        row["pais"] = first["pais"]
+    elif action.get("pai"):
+        row["pais"] = [action["pai"]]
     row["type"] = kind
     return row
 
-def main():
-    players = 4
-    for line in sys.stdin:
-        line = line.strip()
-        if not line: continue
-        try:
-            events = json.loads(line)
-            if not isinstance(events, list): raise ValueError("expected event array")
-            for event in events:
-                if event.get("type") == "start_game" and isinstance(event.get("names"), list):
-                    if len(event["names"]) in (3, 4): players = len(event["names"])
-                elif event.get("type") == "start_kyoku":
-                    for field in ("scores", "tehais"):
-                        value = event.get(field)
-                        if isinstance(value, list) and len(value) in (3, 4):
-                            players = len(value)
-                            break
-        except Exception as exc:
-            print(f"[ensemble] invalid input: {exc}", file=sys.stderr)
-            print('{"type":"none"}', flush=True)
-            continue
-        futures = {n: POOL.submit(ask_backend, n, events, players) for n in NAMES}
-        replies = {}
-        for n, future in futures.items():
-            try: replies[n] = future.result(timeout=4.5)
-            except Exception as exc:
-                print(f"[ensemble] {n} timed out: {exc}", file=sys.stderr)
-                replies[n] = None
-        mortal = replies.get("Mortal") or {"type":"none"}
-        action = {k:v for k,v in mortal.items() if k != "meta"}
-        action["meta"] = {"show": {"title":"Model suggestions · top 1 each",
-            "items":[hud_row(n, replies.get(n)) for n in NAMES]}}
-        print(json.dumps(action, separators=(",", ":")), flush=True)
-        if any(e.get("type") == "end_game" for e in events): break
-    for proc in PROCESSES.values():
-        if proc is not None and proc.poll() is None:
-            try: proc.terminate()
-            except Exception: pass
 
-if __name__ == "__main__": main()
+def player_count(events: list[dict], current: int) -> int:
+    players = current
+    for event in events:
+        kind = event.get("type")
+        if kind == "start_game" and isinstance(event.get("names"), list):
+            count = len(event["names"])
+            if count in (3, 4):
+                players = count
+        elif kind == "start_kyoku":
+            for field in ("scores", "tehais"):
+                value = event.get(field)
+                if isinstance(value, list) and len(value) in (3, 4):
+                    players = len(value)
+                    break
+    return players
+
+
+def main() -> None:
+    players = 4
+    try:
+        for line in sys.stdin:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                events = json.loads(line)
+                if not isinstance(events, list):
+                    raise ValueError("expected event array")
+                players = player_count(events, players)
+            except Exception as exc:
+                print(f"[ensemble] invalid input: {exc}", file=sys.stderr)
+                print('{"type":"none"}', flush=True)
+                continue
+
+            futures = {
+                name: POOL.submit(ask_backend, name, events, players)
+                for name in NAMES
+            }
+            replies = {}
+            for name, future in futures.items():
+                try:
+                    replies[name] = future.result(timeout=4.5)
+                except Exception as exc:
+                    print(f"[ensemble] {name} timed out: {exc}", file=sys.stderr)
+                    replies[name] = None
+
+            mortal = replies.get("Mortal") or {"type": "none"}
+            action = {key: value for key, value in mortal.items() if key != "meta"}
+            action["meta"] = {
+                "show": {
+                    "title": "Model suggestions · top 1 each",
+                    "items": [hud_row(name, replies.get(name)) for name in NAMES],
+                }
+            }
+            print(json.dumps(action, separators=(",", ":")), flush=True)
+            if any(event.get("type") == "end_game" for event in events):
+                break
+    finally:
+        for name in NAMES:
+            with LOCKS[name]:
+                stop_backend(name)
+
+
+if __name__ == "__main__":
+    main()
