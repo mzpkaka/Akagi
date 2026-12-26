@@ -246,7 +246,7 @@ fn spawn_stderr_pump(stderr: ChildStderr, bot_name: String, notify_tx: NotifyBus
                 Ok(0) => break,
                 Ok(_) => {
                     let line = String::from_utf8_lossy(&bytes);
-                    let line = line.trim_end_matches(['\r', '\n']);
+                    let line = line.trim_end_matches(&['\r', '\n'][..]);
                     match parse_notify_line(line) {
                         Ok(Some(n)) => {
                             let _ = notify_tx.send(n);
