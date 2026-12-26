@@ -211,16 +211,23 @@ class EnsembleBotTests(unittest.TestCase):
                 received = root / "received.jsonl"
                 backend = root / "fake_mortal.py"
                 backend.write_text(
-                    "import json, sys\\n"
-                    f"received = {str(received)!r}\\n"
-                    "for line in sys.stdin:\\n"
-                    "    events = json.loads(line)\\n"
-                    "    with open(received, 'a', encoding='utf-8') as stream:\\n"
-                    "        stream.write(json.dumps(events) + '\\\\n')\\n"
-                    "    print(json.dumps({'type': 'dahai', 'pai': '5m', "
-                    "'meta': {'show': {'items': [{'label': 'Discard 5m', "
-                    "'value': '91.0%', 'type': 'dahai', 'pais': ['5m']}]}}}), "
-                    "flush=True)\\n",
+                    f"""import json, sys
+received = {str(received)!r}
+for line in sys.stdin:
+    events = json.loads(line)
+    with open(received, 'a', encoding='utf-8') as stream:
+        stream.write(json.dumps(events) + "\\n")
+    print(json.dumps({{
+        'type': 'dahai',
+        'pai': '5m',
+        'meta': {{'show': {{'items': [{{
+            'label': 'Discard 5m',
+            'value': '91.0%',
+            'type': 'dahai',
+            'pais': ['5m'],
+        }}]}}}},
+    }}), flush=True)
+""",
                     encoding="utf-8",
                 )
                 MODULE.CONFIG = {"mortal_command": shlex.join([sys.executable, str(backend)])}
