@@ -46,15 +46,20 @@ def _default_mortal_command(players: int) -> str:
     return ""
 
 
-def _default_epsilon_command() -> str:
+def _default_epsilon_command(players: int) -> str:
     java = shutil.which("java")
     runtime = BOT_DIR / "models" / "epsilon" / "runtime"
-    bridge = runtime / "epsilon-akagi-bridge.jar"
-    epsilon = runtime / "epsilon-reviewer.jar"
+    mode = "3p" if players == 3 else "4p"
+    bridge = runtime / f"epsilon-akagi-bridge-{mode}.jar"
+    epsilon = runtime / f"epsilon-prism-{mode}-all.jar"
     if not java or not bridge.is_file() or not epsilon.is_file():
         return ""
     classpath = os.pathsep.join((str(bridge), str(epsilon)))
-    return shlex.join([java, "-cp", classpath, "com.epsilon.reviewer.AkagiMjaiBridge"])
+    main_class = (
+        "com.epsilon.reviewer.AkagiMjaiBridge3p"
+        if players == 3 else "com.epsilon.reviewer.AkagiMjaiBridge4p"
+    )
+    return shlex.join([java, "-cp", classpath, main_class])
 
 
 def command_for(name: str, players: int) -> str:
@@ -64,7 +69,7 @@ def command_for(name: str, players: int) -> str:
     if name == "Epsilon-Prism v2":
         if not CONFIG.get("epsilon_local_selfplay", False):
             return ""
-        return configured or _default_epsilon_command()
+        return configured or _default_epsilon_command(players)
     if configured:
         return configured
     if name == "Mortal":
