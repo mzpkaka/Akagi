@@ -268,7 +268,7 @@ public final class AkagiMjaiBridge3p {
     if (pending == null || !pending.isDone()) return none();
     if (pending.isCompletedExceptionally()) {
       try { pending.join(); }
-      catch (Exception failure) { System.err.println("[epsilon] model load failed: " + failure.getMessage()); }
+      catch (Exception failure) { failure.printStackTrace(System.err); }
       return none();
     }
     try {
@@ -284,7 +284,7 @@ public final class AkagiMjaiBridge3p {
       int code = decisions.legal(0, best);
       return format(code, evaluation, best);
     } catch (Exception failure) {
-      System.err.println("[epsilon] inference failed: " + failure.getMessage());
+      failure.printStackTrace(System.err);
       return none();
     }
   }
