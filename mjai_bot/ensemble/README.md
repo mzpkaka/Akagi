@@ -27,3 +27,38 @@ need individual bridges and end-to-end validation.
 
 Install and activate this bot in Akagi's Bots tab, install its environment,
 then configure the three MJAI adapter commands.
+
+## Mikiri: implemented adapter
+
+The bundled `mikiri_adapter.py` converts Akagi's event-array batches into the
+one-event-per-line stream expected by `mikiri-cli`. It restarts the CLI on
+`start_game` so the correct seat and player-count model are selected, and
+returns the last non-`none` reaction in the batch.
+
+To install the official x64 runtime and both model packages, run:
+
+```sh
+python install_mikiri.py
+```
+
+The installer currently supports Windows x64 and Linux x64, downloads the
+official Mikiri v2613 runtime plus the matching 3p/4p packages, and prints the
+paths to paste into the Ensemble settings. Keep the downloaded
+`MODEL-LICENSE.txt` alongside the models. macOS and non-x64 platforms need a
+separately built runtime.
+
+## Other backends
+
+Mortal's upstream Akagi v3 adapter is a separate bot package and can be used
+as the configured `mortal_command` once installed beside this folder (for
+example, `python ../mortal/bot.py`, with its own compatible Python
+environment and model assets).
+
+Epsilon-Prism v2 is not yet bridged. Upstream provides Java 21/DJL policy
+runtimes and Prism releases, but its documented `play-riichi` and
+`play-tenhou` commands are network clients, not a generic MJAI stdin/stdout
+inference service. The Epsilon adapter must call the Prism policy against
+Akagi's live legal-action state; simply feeding event lines to the Epsilon
+CLI would be incorrect. Until that bridge is implemented and tested, leave
+`epsilon_command` blank. The ensemble reports it as unavailable rather than
+fabricating a suggestion.
