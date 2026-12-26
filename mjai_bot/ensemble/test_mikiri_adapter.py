@@ -1,3 +1,24 @@
+"""Unit tests for the Mikiri analysis-to-MJAI HUD bridge."""
+import importlib.util
+from pathlib import Path
+import unittest
+
+MODULE_PATH = Path(__file__).with_name("mikiri_adapter.py")
+SPEC = importlib.util.spec_from_file_location("mikiri_adapter", MODULE_PATH)
+MODULE = importlib.util.module_from_spec(SPEC)
+assert SPEC and SPEC.loader
+SPEC.loader.exec_module(MODULE)
+
+
+class MikiriAdapterTests(unittest.TestCase):
+    def test_cli_reader_skips_non_protocol_stdout_lines(self):
+        import io
+        reply = MODULE.read_cli_reply(io.StringIO(
+            "Mikiri runtime initialized\n"
+            '{"type":"none"}\n'
+        ))
+        self.assertEqual(reply, {"type": "none"})
+
     def test_cli_reader_ignores_json_diagnostics_without_mjai_type(self):
         import io
         reply = MODULE.read_cli_reply(io.StringIO(
@@ -19,3 +40,30 @@
         ))
         self.assertEqual(reply, result)
 
+    def test_only_first_candidate_is_exposed(self):
+        response = MODULE.to_backend_reply({
+            "acted": True,
+            "reply": {"type": "dahai", "actor": 0, "pai": "5p"},
+            "top_k": [
+                {"prob": 0.73, "label": "Discard 5p", "mjai": {"type": "dahai", "pai": "5p"}},
+                {"prob": 0.19, "label": "Discard 6p", "mjai": {"type": "dahai", "pai": "6p"}},
+            ],
+        })
+        self.assertEqual(response["type"], "dahai")
+        items = response["meta"]["show"]["items"]
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["label"], "Mikiri")
+        self.assertEqual(items[0]["value"], "73.0%")
+        self.assertEqual(items[0]["note"], "Discard 5p")
+        self.assertEqual(items[0]["pais"], ["5p"])
+
+    def test_non_decision_returns_none(self):
+        self.assertEqual(MODULE.to_backend_reply({"acted": False, "reply": None}), {"type": "none"})
+
+    def test_decision_without_candidates_keeps_valid_reply(self):
+        reply = {"type": "pon", "actor": 0, "pai": "E"}
+        self.assertEqual(MODULE.to_backend_reply({"acted": True, "reply": reply, "top_k": []}), reply)
+
+
+if __name__ == "__main__":
+    unittest.main()
