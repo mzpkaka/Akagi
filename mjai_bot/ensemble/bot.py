@@ -8,6 +8,7 @@ import shlex
 import subprocess
 import sys
 import threading
+import unicodedata
 from pathlib import Path
 
 NAMES = ("Mortal", "Epsilon-Prism v2", "Mikiri")
@@ -86,7 +87,7 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
         try:
             if proc.stdin is None or proc.stdout is None:
                 raise RuntimeError("backend pipes are unavailable")
-            proc.stdin.write(json.dumps(events, separators=(",", ":")) + "\n")
+            proc.stdin.write(json.dumps(events, separators=(",", ":")) + "\\n")
             proc.stdin.flush()
             read = POOL.submit(proc.stdout.readline)
             line = read.result(timeout=4.0)
@@ -124,15 +125,52 @@ def hud_row(name: str, response: dict | None) -> dict:
         "label": name,
         "value": first.get("value") or kind,
         "note": first.get("label") or fallback,
+        "type": first.get("type") or kind,
     }
     if first.get("note"):
         row["note"] += " · " + str(first["note"])
     if first.get("pais"):
         row["pais"] = first["pais"]
+    elif first.get("pai"):
+        row["pais"] = [first["pai"]]
     elif action.get("pai"):
         row["pais"] = [action["pai"]]
-    row["type"] = kind
+    if first.get("target") is not None:
+        row["target"] = first["target"]
     return row
+
+
+def _suggestion_key(row: dict) -> tuple:
+    """Stable identity for a top-1 action, independent of model-specific wording."""
+    kind = str(row.get("type") or "").lower()
+    tiles = row.get("pais") or ([row["pai"]] if row.get("pai") else [])
+    if isinstance(tiles, str):
+        tiles = [tiles]
+    normalized_tiles = tuple(sorted(str(tile) for tile in tiles))
+    target = row.get("target")
+    if kind or normalized_tiles or target is not None:
+        return kind, normalized_tiles, target
+    # Some backends expose only a human-readable top-1 label.
+    note = unicodedata.normalize("NFKC", str(row.get("note") or "")).casefold()
+    return ("label", " ".join(note.split()))
+
+
+def merge_hud_rows(rows: list[dict]) -> list[dict]:
+    """Merge identical top-1 recommendations and list every agreeing model."""
+    merged: list[dict] = []
+    positions: dict[tuple, int] = {}
+    for row in rows:
+        key = _suggestion_key(row)
+        if key in positions:
+            current = merged[positions[key]]
+            current["label"] += " + " + row["label"]
+            # Retain the highest-confidence display value if available.
+            if current.get("value") in (None, "", "Top 1") and row.get("value"):
+                current["value"] = row["value"]
+        else:
+            positions[key] = len(merged)
+            merged.append(dict(row))
+    return merged
 
 
 def player_count(events: list[dict], current: int) -> int:
@@ -183,10 +221,11 @@ def main() -> None:
 
             mortal = replies.get("Mortal") or {"type": "none"}
             action = {key: value for key, value in mortal.items() if key != "meta"}
+            model_rows = [hud_row(name, replies.get(name)) for name in NAMES]
             action["meta"] = {
                 "show": {
-                    "title": "Model suggestions · top 1 each",
-                    "items": [hud_row(name, replies.get(name)) for name in NAMES],
+                    "title": "Model suggestions · matching top-1 merged",
+                    "items": merge_hud_rows(model_rows),
                 }
             }
             print(json.dumps(action, separators=(",", ":")), flush=True)
