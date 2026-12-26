@@ -81,6 +81,12 @@ cp -RP "$UV_SRC" "$STAGE/runtime/uv/$TARGET"
 cp "$ROOT/LICENSE.txt" "$STAGE/LICENSE.txt"
 cp "$ROOT/NOTICE"      "$STAGE/NOTICE"
 
+# Ship the built-in three-model analysis bot and its installer with the Windows package.
+if [[ "$OS" == "windows" && -d "$ROOT/mjai_bot/ensemble" ]]; then
+  mkdir -p "$STAGE/mjai_bot"
+  cp -R "$ROOT/mjai_bot/ensemble" "$STAGE/mjai_bot/ensemble"
+fi
+
 cat > "$STAGE/README.txt" <<EOF
 Akagi $VERSION — portable build ($OS-$ARCH)
 
