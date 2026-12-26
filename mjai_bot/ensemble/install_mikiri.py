@@ -5,17 +5,25 @@ Run with Python 3.12+ on Windows x64 or Linux x64:
 The script prints the exact paths to enter in Akagi's Ensemble settings.
 """
 from __future__ import annotations
-import json, os, platform, shutil, sys, tarfile, urllib.request, zipfile
+import hashlib, json, platform, shutil, sys, tarfile, urllib.request, zipfile
 from pathlib import Path
 
 RELEASE = "v2613"
 API = f"https://api.github.com/repos/nanomena/mikiri/releases/tags/{RELEASE}"
 
-def download(url: str, dest: Path) -> None:
+def download(url: str, dest: Path, expected_digest: str | None = None) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     request = urllib.request.Request(url, headers={"User-Agent": "Akagi-Three-Model-Installer"})
     with urllib.request.urlopen(request, timeout=60) as response, dest.open("wb") as out:
         shutil.copyfileobj(response, out)
+    if expected_digest:
+        algorithm, expected = expected_digest.split(":", 1)
+        if algorithm.lower() != "sha256":
+            raise RuntimeError(f"Unsupported release digest: {expected_digest}")
+        actual = hashlib.sha256(dest.read_bytes()).hexdigest()
+        if actual.lower() != expected.lower():
+            dest.unlink(missing_ok=True)
+            raise RuntimeError(f"SHA-256 mismatch for {dest.name}")
 
 def safe_extract_zip(archive: Path, root: Path) -> None:
     root_resolved = root.resolve()
@@ -53,7 +61,7 @@ def main() -> int:
     request = urllib.request.Request(API, headers={"User-Agent": "Akagi-Three-Model-Installer"})
     with urllib.request.urlopen(request, timeout=30) as response:
         release = json.load(response)
-    assets = {item["name"]: item["browser_download_url"] for item in release.get("assets", [])}
+    assets = {item["name"]: item for item in release.get("assets", [])}
     required = [runtime_asset, "riichi-4p-2613.safetensors", "riichi-3p-2613.safetensors", "MODEL-LICENSE.txt"]
     missing = [name for name in required if name not in assets]
     if missing:
@@ -62,7 +70,7 @@ def main() -> int:
     dest.mkdir(parents=True, exist_ok=True)
     archive = dest / runtime_asset
     print(f"Downloading {runtime_asset}...")
-    download(assets[runtime_asset], archive)
+    download(assets[runtime_asset]["browser_download_url"], archive, assets[runtime_asset].get("digest"))
     runtime_dir.mkdir(parents=True, exist_ok=True)
     if runtime_asset.endswith(".zip"):
         safe_extract_zip(archive, runtime_dir)
@@ -77,7 +85,7 @@ def main() -> int:
             print(f"Already present: {target}")
             continue
         print(f"Downloading {name}...")
-        download(assets[name], target)
+        download(assets[name]["browser_download_url"], target, assets[name].get("digest"))
 
     matches = list(runtime_dir.rglob(executable))
     if not matches:
