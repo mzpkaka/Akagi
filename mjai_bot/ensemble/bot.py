@@ -81,15 +81,23 @@ def command_for(name: str, players: int) -> str:
 
 def stop_backend(name: str) -> None:
     proc = PROCESSES[name]
-    if proc is not None and proc.poll() is None:
-        try:
-            proc.terminate()
-            proc.wait(timeout=1)
-        except Exception:
+    if proc is not None:
+        if proc.poll() is None:
             try:
-                proc.kill()
+                proc.terminate()
+                proc.wait(timeout=1)
             except Exception:
-                pass
+                try:
+                    proc.kill()
+                    proc.wait(timeout=1)
+                except Exception:
+                    pass
+        for stream in (proc.stdin, proc.stdout, proc.stderr):
+            if stream is not None:
+                try:
+                    stream.close()
+                except Exception:
+                    pass
     PROCESSES[name] = None
     PROCESS_COMMANDS[name] = None
 
