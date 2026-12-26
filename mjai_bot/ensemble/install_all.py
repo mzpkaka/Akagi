@@ -125,6 +125,7 @@ def main() -> int:
     uv = ensure_uv()
     env = os.environ.copy()
     env["UV"] = uv
+    env["UV_PYTHON"] = sys.executable
 
     print("\n[1/3] Installing Mortal 3P + 4P and their isolated environments...")
     run("install_mortal.py", str(ROOT / "backends"), env=env)
