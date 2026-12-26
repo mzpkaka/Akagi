@@ -37,9 +37,14 @@ def main():
     except Exception as exc:
         print(f"[mikiri-adapter] config: {exc}", file=sys.stderr)
         cfg = {}
-    cli = str(cfg.get("mikiri_cli", "")).strip()
-    model4 = str(cfg.get("mikiri_model_4p", "")).strip()
-    model3 = str(cfg.get("mikiri_model_3p", "")).strip()
+    root = Path(__file__).resolve().parent
+    runtime = root / "models" / "mikiri" / "runtime"
+    model_dir = root / "models" / "mikiri" / "models"
+    executable = "mikiri-cli.exe" if os.name == "nt" else "mikiri-cli"
+    cli_candidates = list(runtime.rglob(executable)) if runtime.exists() else []
+    cli = str(cfg.get("mikiri_cli") or (cli_candidates[0] if cli_candidates else "")).strip()
+    model4 = str(cfg.get("mikiri_model_4p") or (model_dir / "riichi-4p-2613.safetensors")).strip()
+    model3 = str(cfg.get("mikiri_model_3p") or (model_dir / "riichi-3p-2613.safetensors")).strip()
     bot_id = str(cfg.get("mikiri_bot_id", "B")).strip() or "B"
     proc = None
     current_seat = None
