@@ -119,6 +119,8 @@ public final class AkagiMjaiBridge4p {
           throw new IllegalArgumentException("Invalid 4P player seat: " + seat);
         }
         if (game == null) game = new MjaiRoundState(seat);
+      } else if (type.equals("start_kyoku") && game == null) {
+        game = new MjaiRoundState(seat);
       } else if (type.equals("end_game")) {
         ended = true;
       }
