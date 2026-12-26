@@ -65,7 +65,7 @@ def main() -> int:
     env = os.environ.copy()
     env["UV"] = uv
 
-    print("\n[1/2] Installing Mortal 3P + 4P and their isolated environments...")
+    print("\n[1/3] Installing Mortal 3P + 4P and their isolated environments...")
     run("install_mortal.py", str(ROOT / "backends"), env=env)
 
     print("\n[2/3] Installing Mikiri runtime + 3P/4P model files...")
