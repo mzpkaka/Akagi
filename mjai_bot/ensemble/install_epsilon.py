@@ -95,9 +95,17 @@ def safe_extract(archive: Path, destination: Path) -> None:
 
 
 def java_tools() -> tuple[str, str, str]:
-    java = shutil.which("java")
-    javac = shutil.which("javac")
-    jar = shutil.which("jar")
+    java_home = os.environ.get("JAVA_HOME")
+    if java_home:
+        bin_dir = Path(java_home) / "bin"
+        suffix = ".exe" if os.name == "nt" else ""
+        java = str(bin_dir / f"java{suffix}")
+        javac = str(bin_dir / f"javac{suffix}")
+        jar = str(bin_dir / f"jar{suffix}")
+    else:
+        java = shutil.which("java")
+        javac = shutil.which("javac")
+        jar = shutil.which("jar")
     if not java or not javac or not jar:
         raise RuntimeError("Java 21 JDK is required (java, javac and jar must be on PATH).")
     version = subprocess.run([java, "-version"], text=True, capture_output=True, check=False)
