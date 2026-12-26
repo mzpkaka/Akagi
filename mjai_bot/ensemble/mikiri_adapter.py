@@ -1,6 +1,6 @@
 """Translate Akagi batched MJAI into Mikiri's live analysis CLI."""
 from __future__ import annotations
-import json, os, subprocess, sys
+import json, os, shutil, subprocess, sys
 from pathlib import Path
 
 def load_config():
@@ -69,13 +69,24 @@ def main():
     def start(seat, players):
         nonlocal proc, current_seat, current_model
         model = model3 if players == 3 else model4
-        if not cli or not model:
-            raise RuntimeError("Set Mikiri CLI and matching 3p/4p model path in Ensemble settings")
+        cli_path = Path(cli).expanduser()
+        cli_executable = str(cli_path.resolve()) if cli_path.is_file() else shutil.which(cli)
+        model_path = Path(model).expanduser()
+        if not cli_executable:
+            raise RuntimeError(
+                f"Mikiri CLI not found: {cli}. Run install_all.py or configure mikiri_cli."
+            )
+        if not model_path.is_file():
+            raise RuntimeError(
+                f"Mikiri {players}-player model not found: {model_path}. "
+                "Run install_all.py or configure the matching model path."
+            )
+        model = str(model_path.resolve())
         if proc is not None and proc.poll() is None and current_seat == seat and current_model == model:
             return
         stop()
         proc = subprocess.Popen(
-            [cli, "--model", model, "--seat", str(seat), "--bot", bot_id,
+            [cli_executable, "--model", model, "--seat", str(seat), "--bot", bot_id,
              "--analyze", "--top-k", "1"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=None,
             text=True, encoding="utf-8", bufsize=1,
