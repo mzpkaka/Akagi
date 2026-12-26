@@ -1,0 +1,97 @@
+"""Download the official Mikiri CLI and 3p/4p model packages.
+
+Run with Python 3.10+ on Windows x64 or Linux x64:
+    python install_mikiri.py [destination]
+The script prints the exact paths to enter in Akagi's Ensemble settings.
+"""
+from __future__ import annotations
+import json, os, platform, shutil, sys, tarfile, urllib.request, zipfile
+from pathlib import Path
+
+RELEASE = "v2613"
+API = f"https://api.github.com/repos/nanomena/mikiri/releases/tags/{RELEASE}"
+
+def download(url: str, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    request = urllib.request.Request(url, headers={"User-Agent": "Akagi-Three-Model-Installer"})
+    with urllib.request.urlopen(request, timeout=60) as response, dest.open("wb") as out:
+        shutil.copyfileobj(response, out)
+
+def safe_extract_zip(archive: Path, root: Path) -> None:
+    root_resolved = root.resolve()
+    with zipfile.ZipFile(archive) as zf:
+        for member in zf.infolist():
+            target = (root / member.filename).resolve()
+            if root_resolved not in target.parents and target != root_resolved:
+                raise RuntimeError(f"Unsafe archive path: {member.filename}")
+        zf.extractall(root)
+
+def safe_extract_tar(archive: Path, root: Path) -> None:
+    root_resolved = root.resolve()
+    with tarfile.open(archive, "r:gz") as tf:
+        for member in tf.getmembers():
+            target = (root / member.name).resolve()
+            if root_resolved not in target.parents and target != root_resolved:
+                raise RuntimeError(f"Unsafe archive path: {member.name}")
+        tf.extractall(root, filter="data")
+
+def main() -> int:
+    system, machine = platform.system(), platform.machine().lower()
+    if machine not in ("amd64", "x86_64"):
+        raise SystemExit("Official Mikiri runtime asset in this installer supports x64 only.")
+    if system == "Windows":
+        runtime_asset = "Mikiri-2613-win-x64.zip"
+        executable = "mikiri-cli.exe"
+    elif system == "Linux":
+        runtime_asset = "Mikiri-2613-linux-x64.tar.gz"
+        executable = "mikiri-cli"
+    else:
+        raise SystemExit("Official Mikiri runtime asset in this installer supports Windows x64 and Linux x64.")
+
+    dest = Path(sys.argv[1]).expanduser().resolve() if len(sys.argv) > 1 else Path("models/mikiri").resolve()
+    runtime_dir, model_dir = dest / "runtime", dest / "models"
+    request = urllib.request.Request(API, headers={"User-Agent": "Akagi-Three-Model-Installer"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        release = json.load(response)
+    assets = {item["name"]: item["browser_download_url"] for item in release.get("assets", [])}
+    required = [runtime_asset, "riichi-4p-2613.safetensors", "riichi-3p-2613.safetensors", "MODEL-LICENSE.txt"]
+    missing = [name for name in required if name not in assets]
+    if missing:
+        raise SystemExit("Mikiri release is missing required assets: " + ", ".join(missing))
+
+    dest.mkdir(parents=True, exist_ok=True)
+    archive = dest / runtime_asset
+    print(f"Downloading {runtime_asset}...")
+    download(assets[runtime_asset], archive)
+    runtime_dir.mkdir(parents=True, exist_ok=True)
+    if runtime_asset.endswith(".zip"):
+        safe_extract_zip(archive, runtime_dir)
+    else:
+        safe_extract_tar(archive, runtime_dir)
+    archive.unlink()
+
+    model_dir.mkdir(parents=True, exist_ok=True)
+    for name in required[1:]:
+        target = dest / name if name == "MODEL-LICENSE.txt" else model_dir / name
+        if target.exists():
+            print(f"Already present: {target}")
+            continue
+        print(f"Downloading {name}...")
+        download(assets[name], target)
+
+    matches = list(runtime_dir.rglob(executable))
+    if not matches:
+        raise SystemExit(f"Archive extracted, but {executable} was not found under {runtime_dir}")
+    cli = matches[0]
+    if system == "Linux":
+        cli.chmod(cli.stat().st_mode | 0o111)
+    print("\nMikiri installed. Enter these paths in Akagi → Bots → Ensemble:")
+    print(f"Mikiri CLI: {cli}")
+    print(f"4-player model: {model_dir / 'riichi-4p-2613.safetensors'}")
+    print(f"3-player model: {model_dir / 'riichi-3p-2613.safetensors'}")
+    print(f"Bot profile: B")
+    print("Keep MODEL-LICENSE.txt with the downloaded model files.")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
