@@ -16,9 +16,9 @@ The installer:
 - Installs `uv` in an isolated installer environment if needed.
 - Downloads Mortal 3P/4P and prepares its isolated Python environments.
 - Downloads the Mikiri v2613 x64 runtime and 3P/4P weights.
-- Downloads a pinned Epsilon source snapshot, builds the local MJAI bridge against the official Epsilon Reviewer backend, and downloads the official Epsilon-Prism 3P/4P snapshots.
+- Downloads the official Epsilon-Prism 4P/3P release jars and snapshots, verifies their SHA-256 checksums, and compiles the two small Akagi MJAI bridge classes against the matching release APIs.
 
-**Epsilon build requirements:** Java 21 JDK (including `javac` and `jar`), Python 3.12, and internet access for the first Maven build. The first Epsilon build is large and can take several minutes; it includes the PyTorch CPU runtime. The bridge loads its model asynchronously so it does not block Akagi's per-reaction timeout. The first few HUD updates may therefore show Epsilon as unavailable while the model is loading.
+**Epsilon install requirements:** Java 21 JDK (including `javac` and `jar`), Python 3.12, and internet access. No Maven installation or private package-registry credentials are required. The official release jars include the CPU inference runtime. The bridge loads its model asynchronously so it does not block Akagi's per-reaction timeout; the first few HUD updates may therefore show Epsilon as unavailable while the model is loading.
 
 Supported installer platforms are Windows x64 and Linux x64. Mortal's published libriichi wheels require Python 3.12. Keep the Mikiri `MODEL-LICENSE.txt` beside its model files.
 
@@ -40,8 +40,10 @@ ensemble/
       MODEL-LICENSE.txt
     epsilon/
       runtime/
-        epsilon-akagi-bridge.jar
-        epsilon-reviewer.jar
+        epsilon-akagi-bridge-3p.jar
+        epsilon-akagi-bridge-4p.jar
+        epsilon-prism-3p-all.jar
+        epsilon-prism-4p-all.jar
       models/
         3p/
           policy.json
@@ -53,11 +55,11 @@ ensemble/
 
 ## Epsilon-Prism v2 local bridge
 
-The bridge uses Epsilon's public `LiveTable` API, which is designed to replay MJAI events while retaining only the observing seat's concealed hand. It converts each event batch into an Epsilon observation and evaluates the current legal decision with the official PRISM policy. It supports 3-player and 4-player rules.
+The bridge uses version-matched official APIs. The 3-player adapter uses Epsilon's public `LiveTable` API and `Policy`; the 4-player v760 adapter uses `MjaiRoundState`, `PublicObservation`, `ActionGenerator`, and `ReviewPolicy`. Both consume Akagi's incremental MJAI event batches and expose only the observing seat's concealed hand to the policy. Each adapter evaluates the current legal decision and returns its own Top-1 HUD suggestion.
 
-The bridge runs only when `epsilon_local_selfplay` is enabled. It reads the optional `epsilon_model_3p`, `epsilon_model_4p`, and `epsilon_device` settings from Akagi. Leave model paths blank to use the installed snapshots under `models/epsilon/models`. CPU is the default device; use `gpu0` only when the local DJL/PyTorch GPU runtime is correctly installed.
+The bridge runs only when `epsilon_local_selfplay` is enabled. It reads the optional `epsilon_model_3p`, `epsilon_model_4p`, and `epsilon_device` settings from Akagi. Leave model paths blank to use the installed snapshots under `models/epsilon/models`. CPU is the default device; use `gpu:0` only when the matching local DJL/PyTorch GPU runtime is correctly installed.
 
-The source tree is downloaded from the pinned Epsilon commit at install time; it is not copied into Akagi. Epsilon is GPL-3.0. Review its license and model release terms before redistributing the built runtime or weights.
+The 4-player v760 and 3-player u3-v413 releases use different Epsilon API generations, so they are built as separate bridge processes rather than mixing incompatible jars. Epsilon code is GPL-3.0 and the published weights are MIT; review both license notices before redistributing the runtime or weights.
 
 ## Runtime and HUD behavior
 
