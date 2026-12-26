@@ -4,6 +4,7 @@ from __future__ import annotations
 import concurrent.futures
 import json
 import os
+import queue
 import shlex
 import subprocess
 import sys
@@ -24,7 +25,7 @@ except Exception as exc:
     print(f"[ensemble] config error: {exc}", file=sys.stderr)
     CONFIG = {}
 
-POOL = concurrent.futures.ThreadPoolExecutor(max_workers=6)
+POOL = concurrent.futures.ThreadPoolExecutor(max_workers=3)
 LOCKS = {name: threading.Lock() for name in NAMES}
 PROCESSES: dict[str, subprocess.Popen[str] | None] = {name: None for name in NAMES}
 PROCESS_COMMANDS: dict[str, str | None] = {name: None for name in NAMES}
@@ -76,6 +77,23 @@ def stop_backend(name: str) -> None:
     PROCESS_COMMANDS[name] = None
 
 
+def _readline_with_timeout(stream, timeout: float = 4.0) -> str:
+    """Read one response without occupying the shared backend worker pool."""
+    result: queue.Queue[tuple[bool, object]] = queue.Queue(maxsize=1)
+
+    def read() -> None:
+        try:
+            result.put((True, stream.readline()))
+        except BaseException as exc:
+            result.put((False, exc))
+
+    threading.Thread(target=read, name="ensemble-stdout-reader", daemon=True).start()
+    ok, value = result.get(timeout=timeout)
+    if not ok:
+        raise value  # type: ignore[misc]
+    return str(value)
+
+
 def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
     with LOCKS[name]:
         command = command_for(name, players)
@@ -114,8 +132,7 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
                 raise RuntimeError("backend pipes are unavailable")
             proc.stdin.write(json.dumps(events, separators=(",", ":")) + "\n")
             proc.stdin.flush()
-            read = POOL.submit(proc.stdout.readline)
-            line = read.result(timeout=4.0)
+            line = _readline_with_timeout(proc.stdout, timeout=4.0)
             if not line:
                 raise RuntimeError("backend closed stdout")
             response = json.loads(line)
