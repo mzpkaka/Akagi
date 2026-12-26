@@ -61,12 +61,14 @@ def command_for(name: str, players: int) -> str:
     base = COMMAND_KEYS[name]
     suffix = "3p" if players == 3 else "4p"
     configured = str(CONFIG.get(f"{base}_{suffix}") or CONFIG.get(base, "")).strip()
+    if name == "Epsilon-Prism v2":
+        if not CONFIG.get("epsilon_local_selfplay", False):
+            return ""
+        return configured or _default_epsilon_command()
     if configured:
         return configured
     if name == "Mortal":
         return _default_mortal_command(players)
-    if name == "Epsilon-Prism v2":
-        return _default_epsilon_command()
     if name == "Mikiri":
         return f'"{sys.executable}" "{BOT_DIR / "mikiri_adapter.py"}"'
     return ""
@@ -164,7 +166,7 @@ def hud_row(name: str, response: dict | None) -> dict:
             "label": name,
             "value": "Unavailable",
             "note": (
-                "Local MJAI bridge not configured or no response"
+                "Enable local self-play analysis and install the bridge"
                 if name == "Epsilon-Prism v2"
                 else "Backend not configured or no response"
             ),
