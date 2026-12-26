@@ -212,6 +212,9 @@ def main() -> int:
 
     DEST.mkdir(parents=True, exist_ok=True)
     build_runtime()
+    if "--build-only" in sys.argv[1:]:
+        print("Epsilon bridge build completed; model downloads were skipped.")
+        return 0
     for mode, (tag, asset) in RELEASES.items():
         install_model(mode, tag, asset)
     print("Epsilon-Prism local analysis bridge and both official snapshots are installed.")
