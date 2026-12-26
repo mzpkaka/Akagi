@@ -46,10 +46,6 @@ def _default_mortal_command(players: int) -> str:
 
 
 def command_for(name: str, players: int) -> str:
-    # Epsilon-Prism is not run against live online matches. It remains reserved
-    # for a separately implemented offline replay workflow.
-    if name == "Epsilon-Prism v2":
-        return ""
     base = COMMAND_KEYS[name]
     suffix = "3p" if players == 3 else "4p"
     configured = str(CONFIG.get(f"{base}_{suffix}") or CONFIG.get(base, "")).strip()
@@ -239,6 +235,20 @@ def player_count(events: list[dict], current: int) -> int:
     return players
 
 
+def analysis_reply(replies: dict[str, dict | None]) -> dict:
+    """Build a HUD-only response; never return a model action to Akagi."""
+    model_rows = [hud_row(name, replies.get(name)) for name in NAMES]
+    return {
+        "type": "none",
+        "meta": {
+            "show": {
+                "title": "Model suggestions · matching top-1 merged",
+                "items": merge_hud_rows(model_rows),
+            }
+        },
+    }
+
+
 def main() -> None:
     players = 4
     try:
@@ -268,16 +278,7 @@ def main() -> None:
                     print(f"[ensemble] {name} timed out: {exc}", file=sys.stderr)
                     replies[name] = None
 
-            mortal = replies.get("Mortal") or {"type": "none"}
-            action = {key: value for key, value in mortal.items() if key != "meta"}
-            model_rows = [hud_row(name, replies.get(name)) for name in NAMES]
-            action["meta"] = {
-                "show": {
-                    "title": "Model suggestions · matching top-1 merged",
-                    "items": merge_hud_rows(model_rows),
-                }
-            }
-            print(json.dumps(action, separators=(",", ":")), flush=True)
+            print(json.dumps(analysis_reply(replies), separators=(",", ":")), flush=True)
             if any(event.get("type") == "end_game" for event in events):
                 break
     finally:
