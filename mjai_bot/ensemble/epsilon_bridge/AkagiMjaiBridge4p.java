@@ -159,7 +159,7 @@ public final class AkagiMjaiBridge4p {
         || policyFuture == null || !policyFuture.isDone()) return none();
     if (policyFuture.isCompletedExceptionally()) {
       try { policyFuture.join(); }
-      catch (Exception failure) { System.err.println("[epsilon-4p] model load failed: " + failure.getMessage()); }
+      catch (Exception failure) { failure.printStackTrace(System.err); }
       return none();
     }
     try {
@@ -197,7 +197,7 @@ public final class AkagiMjaiBridge4p {
       }
       return format(legal.get(best), probabilities[best], state.getTurnEvent());
     } catch (Exception failure) {
-      System.err.println("[epsilon-4p] inference failed: " + failure.getMessage());
+      failure.printStackTrace(System.err);
       return none();
     }
   }
