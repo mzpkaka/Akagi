@@ -13,7 +13,7 @@ function Install-Dependency([string]$Id, [string]$Name) {
             $root = Join-Path $base "Microsoft Visual Studio\2022\BuildTools"
             if (-not (Test-Path (Join-Path $root "VC\Tools\MSVC"))) {
                 $bootstrapper = Join-Path $env:TEMP "vs_BuildTools.exe"
-                Invoke-WebRequest -UseBasicParsing -Uri "https://aka.ms/vs/17/release/vs_BuildTools.exe" -OutFile $bootstrapper
+                Invoke-WebRequest -UseBasicParsing -Uri "https://aka.ms/vs/17/release/vs_buildtools.exe" -OutFile $bootstrapper
                 $p = Start-Process $bootstrapper -ArgumentList @("--quiet","--wait","--norestart","--installPath",("`"" + $root + "`""),"--add","Microsoft.VisualStudio.Workload.VCTools","--includeRecommended") -Wait -PassThru
                 Remove-Item $bootstrapper -Force -ErrorAction SilentlyContinue
                 if ($p.ExitCode -notin @(0,3010)) { throw "Visual Studio Build Tools install failed: $($p.ExitCode)" }
@@ -36,6 +36,8 @@ function Install-Dependency([string]$Id, [string]$Name) {
                 if (-not $release) { throw "Could not resolve Node.js LTS installer." }
                 $msi = Join-Path $env:TEMP "node-lts-x64.msi"
                 Invoke-WebRequest -UseBasicParsing -Uri ("https://nodejs.org/dist/{0}/node-{0}-x64.msi" -f $release.version) -OutFile $msi
+                $sig = Get-AuthenticodeSignature $msi
+                if ($sig.Status -ne "Valid") { throw "Temurin installer signature validation failed." }
                 $p = Start-Process msiexec.exe -ArgumentList @("/i",$msi,"/qn","/norestart") -Wait -PassThru
                 Remove-Item $msi -Force -ErrorAction SilentlyContinue
                 if ($p.ExitCode -notin @(0,3010)) { throw "Node.js install failed: $($p.ExitCode)" }
@@ -64,7 +66,7 @@ function Install-Dependency([string]$Id, [string]$Name) {
             if (Test-Command "java") { $v = (& java -version 2>&1 | Out-String); $hasJava21 = ($v -match 'version "21') }
             if (-not $hasJava21) {
                 $msi = Join-Path $env:TEMP "temurin-jdk-21-x64.msi"
-                Invoke-WebRequest -UseBasicParsing -Uri "https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk" -OutFile $msi
+                Invoke-WebRequest -UseBasicParsing -Uri "https://api.adoptium.net/v3/installer/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk" -OutFile $msi
                 $p = Start-Process msiexec.exe -ArgumentList @("/i",$msi,"/qn","/norestart") -Wait -PassThru
                 Remove-Item $msi -Force -ErrorAction SilentlyContinue
                 if ($p.ExitCode -notin @(0,3010)) { throw "Temurin JDK install failed: $($p.ExitCode)" }
