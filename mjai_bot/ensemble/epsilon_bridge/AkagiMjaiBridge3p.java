@@ -295,7 +295,7 @@ public final class AkagiMjaiBridge3p {
     JsonObject response = new JsonObject();
     response.addProperty("type", type);
     JsonObject show = new JsonObject();
-    show.addProperty("title", "Epsilon-Prism v2 · Top 1");
+    show.addProperty("title", "Epsilon-Prism v2 - Top 1");
     JsonArray items = new JsonArray();
     JsonObject item = new JsonObject();
     item.addProperty("label", label(action));
@@ -354,7 +354,7 @@ public final class AkagiMjaiBridge3p {
   private String label(Action action) {
     return switch (action.type()) {
       case DAHAI -> "Discard " + Face.of(action.tile(), action.selection().red()).mjai();
-      case RIICHI_DAHAI -> "Riichi · discard " + Face.of(action.tile(), action.selection().red()).mjai();
+      case RIICHI_DAHAI -> "Riichi - discard " + Face.of(action.tile(), action.selection().red()).mjai();
       case TSUMO_AGARI -> "Tsumo";
       case RON_AGARI -> "Ron";
       case CHI -> "Chi " + Face.of(action.base(), false).mjai() + "…";
