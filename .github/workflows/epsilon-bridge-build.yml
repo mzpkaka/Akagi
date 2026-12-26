@@ -24,5 +24,16 @@ jobs:
           java-version: "21"
       - name: Install official Epsilon runtimes and snapshots; compile both Akagi bridges
         run: python mjai_bot/ensemble/install_epsilon.py
+      - name: Inspect bundled DJL native resources
+        run: |
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+          runtime = Path("mjai_bot/ensemble/models/epsilon/runtime")
+          for jar in sorted(runtime.glob("epsilon-prism-*-all.jar")):
+              with zipfile.ZipFile(jar) as archive:
+                  matches = [name for name in archive.namelist() if "libdjl_torch" in name or "pytorch-jni" in name or "libtorch" in name]
+              print(jar.name, matches[:30])
+          PY
       - name: Run 3P and 4P local MJAI inference smoke tests
         run: python mjai_bot/ensemble/epsilon_bridge/smoke_test.py
