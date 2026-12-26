@@ -165,8 +165,16 @@ else
         unzip -q "${TMP_UV}/${UV_FILE}" -d "${TMP_UV}/extracted"
       elif command -v 7z >/dev/null 2>&1; then
         (cd "${TMP_UV}/extracted" && 7z x -y "../${UV_FILE}" >/dev/null)
+      elif command -v powershell.exe >/dev/null 2>&1; then
+        # Git Bash on Windows may not include unzip or 7-Zip. Use the
+        # inbox Windows archive extractor as the final fallback.
+        powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
+          -Command "Expand-Archive -LiteralPath '$(cygpath -w "${TMP_UV}/${UV_FILE}")' -DestinationPath '$(cygpath -w "${TMP_UV}/extracted")' -Force"
+      elif command -v pwsh.exe >/dev/null 2>&1; then
+        pwsh.exe -NoProfile -NonInteractive -Command \
+          "Expand-Archive -LiteralPath '$(cygpath -w "${TMP_UV}/${UV_FILE}")' -DestinationPath '$(cygpath -w "${TMP_UV}/extracted")' -Force"
       else
-        echo "neither unzip nor 7z found on PATH; one is needed for windows targets" >&2
+        echo "No ZIP extractor found (tried unzip, 7z, and Windows Expand-Archive)." >&2
         exit 1
       fi
       # uv's Windows zip is flat (uv.exe at the root); a uv-<triple>/ directory is accepted too.
