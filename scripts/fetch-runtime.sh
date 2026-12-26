@@ -165,16 +165,19 @@ else
         unzip -q "${TMP_UV}/${UV_FILE}" -d "${TMP_UV}/extracted"
       elif command -v 7z >/dev/null 2>&1; then
         (cd "${TMP_UV}/extracted" && 7z x -y "../${UV_FILE}" >/dev/null)
+      elif [[ -x "${PY_BIN}" ]]; then
+        # The bundled Python was extracted above; its standard-library zipfile
+        # works even when Git Bash has no unzip, 7z, or PowerShell on PATH.
+        "${PY_BIN}" -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' \
+          "${TMP_UV}/${UV_FILE}" "${TMP_UV}/extracted"
       elif command -v powershell.exe >/dev/null 2>&1; then
-        # Git Bash on Windows may not include unzip or 7-Zip. Use the
-        # inbox Windows archive extractor as the final fallback.
         powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
           -Command "Expand-Archive -LiteralPath '$(cygpath -w "${TMP_UV}/${UV_FILE}")' -DestinationPath '$(cygpath -w "${TMP_UV}/extracted")' -Force"
       elif command -v pwsh.exe >/dev/null 2>&1; then
         pwsh.exe -NoProfile -NonInteractive -Command \
           "Expand-Archive -LiteralPath '$(cygpath -w "${TMP_UV}/${UV_FILE}")' -DestinationPath '$(cygpath -w "${TMP_UV}/extracted")' -Force"
       else
-        echo "No ZIP extractor found (tried unzip, 7z, and Windows Expand-Archive)." >&2
+        echo "No ZIP extractor found (tried unzip, 7z, bundled Python, and Windows Expand-Archive)." >&2
         exit 1
       fi
       # uv's Windows zip is flat (uv.exe at the root); a uv-<triple>/ directory is accepted too.
