@@ -7,11 +7,15 @@ bot folder, so it does not need to modify a system-managed Python installation.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import shutil
 import subprocess
 import sys
+import urllib.request
 import venv
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -55,6 +59,56 @@ def run(script: str, *args: str, env: dict[str, str] | None = None) -> None:
     )
 
 
+def install_java21() -> dict[str, str]:
+    """Download a checksum-verified Temurin 21 JDK for the Epsilon bridge."""
+    runtime = ROOT / "models" / "epsilon" / "runtime"
+    jdk_root = runtime / "jdk"
+    javac = next(jdk_root.rglob("javac.exe"), None) if jdk_root.is_dir() else None
+    if javac is not None:
+        java_home = javac.parent.parent
+        print(f"Java 21 JDK already installed: {java_home}")
+        return {**os.environ, "JAVA_HOME": str(java_home), "PATH": str(java_home / "bin") + os.pathsep + os.environ.get("PATH", "")}
+
+    api = "https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jdk&os=windows&vendor=eclipse"
+    request = urllib.request.Request(api, headers={"User-Agent": "Akagi-Three-Model-Installer"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        releases = json.load(response)
+    if not releases:
+        raise RuntimeError("Adoptium did not return a Windows x64 Java 21 JDK release.")
+    package = releases[0]["binary"]["package"]
+    url, expected = package["link"], package["checksum"].lower()
+    archive = runtime / "temurin-jdk21.zip"
+    runtime.mkdir(parents=True, exist_ok=True)
+    print("Downloading Eclipse Temurin Java 21 JDK (required to compile Epsilon bridges)...")
+    req = urllib.request.Request(url, headers={"User-Agent": "Akagi-Three-Model-Installer"})
+    digest = hashlib.sha256()
+    with urllib.request.urlopen(req, timeout=90) as response, archive.open("wb") as output:
+        while True:
+            block = response.read(1024 * 1024)
+            if not block:
+                break
+            digest.update(block)
+            output.write(block)
+    if digest.hexdigest().lower() != expected:
+        archive.unlink(missing_ok=True)
+        raise RuntimeError("Java 21 JDK SHA-256 verification failed.")
+    jdk_root.mkdir(parents=True, exist_ok=True)
+    root_resolved = jdk_root.resolve()
+    with zipfile.ZipFile(archive) as bundle:
+        for item in bundle.infolist():
+            target = (jdk_root / item.filename).resolve()
+            if root_resolved not in target.parents and target != root_resolved:
+                raise RuntimeError(f"Unsafe path in Java archive: {item.filename}")
+        bundle.extractall(jdk_root)
+    archive.unlink(missing_ok=True)
+    javac = next(jdk_root.rglob("javac.exe"), None)
+    if javac is None:
+        raise RuntimeError("Java archive extracted, but javac.exe was not found.")
+    java_home = javac.parent.parent
+    print(f"Installed checksum-verified Java 21 JDK: {java_home}")
+    return {**os.environ, "JAVA_HOME": str(java_home), "PATH": str(java_home / "bin") + os.pathsep + os.environ.get("PATH", "")}
+
+
 def main() -> int:
     if sys.version_info[:2] != (3, 12):
         raise SystemExit(
@@ -72,8 +126,10 @@ def main() -> int:
     run("install_mikiri.py", str(ROOT / "models" / "mikiri"), env=env)
 
     if sys.platform == "win32":
-        print("\n[3/3] Installing the local Epsilon MJAI bridge and 3P/4P snapshots...")
-        run("install_epsilon.py", env=env)
+        print("\n[3/3] Installing Java 21 and the local Epsilon MJAI bridge + 3P/4P snapshots...")
+        epsilon_env = install_java21()
+        epsilon_env["UV"] = uv
+        run("install_epsilon.py", env=epsilon_env)
     else:
         print("\n[3/3] Skipping Epsilon: official release JNI is currently verified on Windows x64 only.")
 
