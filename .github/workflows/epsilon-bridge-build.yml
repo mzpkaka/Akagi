@@ -24,3 +24,5 @@ jobs:
           java-version: "21"
       - name: Install official Epsilon runtimes and snapshots; compile both Akagi bridges
         run: python mjai_bot/ensemble/install_epsilon.py
+      - name: Run 3P and 4P local MJAI inference smoke tests
+        run: python mjai_bot/ensemble/epsilon_bridge/smoke_test.py
