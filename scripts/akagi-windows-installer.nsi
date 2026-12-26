@@ -21,7 +21,7 @@ Section "Install Akagi and three analysis models" SEC_MAIN
   File /r "dist\installer-stage\*"
 
   CreateDirectory "$SMPROGRAMS\Akagi"
-  CreateShortCut "$SMPROGRAMS\Akagi\Akagi.lnk" "$INSTDIR\akagi.exe" "" "$INSTDIR\akagi.exe"
+  CreateShortCut "$SMPROGRAMS\Akagi\Akagi.lnk" "$INSTDIR\akagi.exe" "" "$INSTDIR\akagi.exe" 0 SW_SHOWNORMAL "" "$INSTDIR"
   CreateShortCut "$SMPROGRAMS\Akagi\Install or repair models.lnk" "$INSTDIR\Install-Models.cmd"
   CreateShortCut "$SMPROGRAMS\Akagi\Uninstall Akagi.lnk" "$INSTDIR\Uninstall.exe"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
