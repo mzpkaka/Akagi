@@ -1,100 +1,78 @@
 # Three-model ensemble host
 
-This is a single Akagi bot slot for three independent inference backends:
+This is one Akagi bot slot. Mortal is the only live action source; Mikiri is
+advisory. The HUD reads only each backend's first candidate. Identical
+recommendations are merged into one row and the row label lists every agreeing
+model (for example, `Mortal + Mikiri`). Different recommendations remain
+separate rows.
 
-- Mortal is the authoritative action source.
-- Epsilon-Prism v2 is advisory only.
-- Mikiri is advisory only.
+## Important Epsilon-Prism v2 restriction
 
-All three receive the same MJAI event batches concurrently. The HUD renders
-exactly one row per model (its first/top candidate), never Top 5. Mortal's
-action is the only action returned to Akagi.
+The upstream Prism v760 (4P) and u3-v413 (3P) release notes explicitly say not
+to use the model to view AI decisions or automate play during online matches
+against people, including online mahjong services, or tournaments. The notice
+does not make an exception for private rooms. For that reason this bot
+deliberately does not start an Epsilon live backend: its HUD row says
+"Offline replay only". Epsilon can be integrated as a separate offline
+牌谱-review workflow, but it must not receive live online match events.
 
 ## Runtime contract
 
-Each configured command must start a persistent process speaking Akagi's MJAI
-JSONL protocol: one input line containing an array of events, one output line
-containing a reaction object. The process starts from this bot folder. Use an
-adapter if a model's native interface differs. Leave a command blank to show
-that backend as unavailable.
+Each live backend command must start a persistent process speaking Akagi's
+MJAI JSONL protocol: one input line containing an array of events, one output
+line containing a reaction object. The process starts from this bot folder.
+Leave a command blank to show that backend as unavailable.
 
-This commit implements the process host and the one-candidate-per-model HUD.
-It does not bundle model weights or claim that the upstream engines already
-speak this exact protocol. Their native launchers and weight formats still
-need individual bridges and end-to-end validation.
+## Current installers
 
-## Setup
+### Mikiri
 
-Install and activate this bot in Akagi's Bots tab, install its environment,
-then configure the three MJAI adapter commands.
-
-## Mikiri: implemented adapter
-
-The bundled `mikiri_adapter.py` converts Akagi's event-array batches into the
-one-event-per-line stream expected by `mikiri-cli`. It restarts the CLI on
-`start_game` so the correct seat and player-count model are selected, and
-returns the last non-`none` reaction in the batch.
-
-To install the official x64 runtime and both model packages, run:
+Run:
 
 ```sh
 python install_mikiri.py
 ```
 
-The installer currently supports Windows x64 and Linux x64, downloads the
-official Mikiri v2613 runtime plus the matching 3p/4p packages, and prints the
-paths to paste into the Ensemble settings. Keep the downloaded
-`MODEL-LICENSE.txt` alongside the models. macOS and non-x64 platforms need a
-separately built runtime.
+The installer downloads the official Mikiri v2613 x64 runtime and matching
+3P/4P weights for Windows x64 or Linux x64. It prints the paths needed by the
+adapter. Keep `MODEL-LICENSE.txt` with the model files.
 
-## Other backends
+### Mortal
 
-Mortal's upstream Akagi v3 adapter is a separate bot package and can be used
-as the configured `mortal_command` once installed beside this folder (for
-example, `python ../mortal/bot.py`, with its own compatible Python
-environment and model assets).
-
-Epsilon-Prism v2 is not yet bridged. Upstream provides Java 21/DJL policy
-runtimes and Prism releases, but its documented `play-riichi` and
-`play-tenhou` commands are network clients, not a generic MJAI stdin/stdout
-inference service. The Epsilon adapter must call the Prism policy against
-Akagi's live legal-action state; simply feeding event lines to the Epsilon
-CLI would be incorrect. Until that bridge is implemented and tested, leave
-`epsilon_command` blank. The ensemble reports it as unavailable rather than
-fabricating a suggestion.
-
-## Mortal backend installer
-
-The official Akagi Mortal release has separate 4-player and 3-player
-archives. Install both into separate folders so each keeps its matching
-`libriichi` binary and weights:
+Run:
 
 ```sh
 python install_mortal.py
 ```
 
-This requires Python 3.12 and `uv`. It verifies the official release archive
-SHA-256 digests and runs `uv sync` in each backend folder. Copy the printed
-commands into the Ensemble settings for Mortal 4-player and Mortal 3-player.
-The mode-specific command is selected from the player count in
-`start_game.names` or `start_kyoku.scores/tehais`. Mortal is still the only
-backend whose reaction controls the actual move.
+The installer downloads the official Mortal 3P/4P release archives, verifies
+their SHA-256 digests, and prepares separate Python environments. It currently
+requires Python 3.12 and `uv`. It prints the exact commands for the two Mortal
+settings in Akagi.
 
-## HUD and test contract
+### Epsilon-Prism v2
 
-The ensemble deliberately reads only `meta.show.items[0]` from each backend
-and emits one row per model. The tests in this folder cover top-1 selection,
-mode detection, and Mikiri analysis-response conversion. Run them with:
+The live MJAI command setting is intentionally disabled by the ensemble host.
+The upstream Epsilon project is a Java application with its own policy/runtime
+and is not a generic MJAI stdin/stdout service. An offline replay adapter and
+a unified Epsilon runtime installer have not yet been completed. Do not put an
+Epsilon command in the live configuration.
+
+## HUD behavior
+
+- Exactly one top-1 candidate is read from each configured backend.
+- Matching action type, tile(s), and target are merged; all agreeing model
+  names are shown in the row label.
+- Different actions remain separate.
+- Mortal alone controls the actual reaction sent to Akagi.
+- An unavailable backend is shown as unavailable; no recommendation is
+  fabricated.
+
+Run the unit tests with:
 
 ```sh
-python -m unittest discover -s . -p 'test_*.py'
+python -m unittest discover -s . -p 'test_*.py' -v
 ```
 
-## Epsilon-Prism v2 usage restriction
-
-The upstream Prism v760 (4P) and u3-v413 (3P) release notes explicitly ask
-users not to use the weights for real-time assistance or automated play in
-online games or tournaments that prohibit AI help. Do not configure an
-Epsilon live backend for those contexts. An offline replay-analysis adapter
-is a separate task; the current Ensemble leaves Epsilon unavailable until
-that safe workflow is selected and implemented.
+These tests validate the host logic with test fixtures. They do not replace
+end-to-end testing with the official model binaries and weights.
