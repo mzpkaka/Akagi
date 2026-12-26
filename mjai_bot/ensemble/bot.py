@@ -262,6 +262,9 @@ def merge_hud_rows(rows: list[dict]) -> list[dict]:
     merged: list[dict] = []
     positions: dict[tuple, int] = {}
     for row in rows:
+        if row.get("value") in ("—", "Unavailable"):
+            merged.append(dict(row))
+            continue
         key = _suggestion_key(row)
         if key in positions:
             current = merged[positions[key]]
