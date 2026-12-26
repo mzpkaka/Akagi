@@ -1,0 +1,44 @@
+name: Mortal real model inference
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/three-model-integration
+    paths:
+      - .github/workflows/mortal-real-inference.yml
+      - mjai_bot/ensemble/install_mortal.py
+      - mjai_bot/ensemble/smoke_test_mortal.py
+
+permissions:
+  contents: read
+
+jobs:
+  mortal-inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out Akagi
+        uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+      - name: Install official Mortal 3P and 4P models
+        working-directory: mjai_bot/ensemble
+        run: python install_mortal.py
+      - name: Run real 4P and 3P model inference
+        working-directory: mjai_bot/ensemble
+        env:
+          PYTHONUNBUFFERED: '1'
+        run: python smoke_test_mortal.py 2>&1 | tee mortal-smoke-test.log
+      - name: Upload inference log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mortal-real-inference-log
+          path: mjai_bot/ensemble/mortal-smoke-test.log
+          if-no-files-found: ignore
+          retention-days: 14
