@@ -1,0 +1,26 @@
+manifest_version = 1
+
+[bot]
+name = "ensemble"
+display = "Mortal + Epsilon Prism v2 + Mikiri"
+description = "Mortal controls the action; HUD shows only each model's first suggestion."
+version = "0.2.0"
+supported_modes = ["4p", "3p"]
+
+[settings.mortal_command]
+type = "string"
+label = "Mortal MJAI command"
+default = ""
+help = "Persistent MJAI JSONL adapter command."
+
+[settings.epsilon_command]
+type = "string"
+label = "Epsilon-Prism v2 MJAI command"
+default = ""
+help = "Adapter configured with Epsilon-Prism v2 weights."
+
+[settings.mikiri_command]
+type = "string"
+label = "Mikiri MJAI command"
+default = ""
+help = "Mikiri MJAI adapter and model package command."
