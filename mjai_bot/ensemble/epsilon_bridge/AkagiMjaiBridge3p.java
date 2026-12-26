@@ -63,7 +63,7 @@ public final class AkagiMjaiBridge3p {
 
   public static void main(String[] args) throws Exception {
     java.io.PrintStream protocolOut = System.out;
-    System.setOut(System.err); // Keep third-party model logs off the MJAI JSONL protocol.
+    System.setOut(System.err); // Route ordinary System.out diagnostics to stderr; protocolOut stays dedicated.
     AkagiMjaiBridge3p bridge = new AkagiMjaiBridge3p();
     try (BufferedReader input = new BufferedReader(
         new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
