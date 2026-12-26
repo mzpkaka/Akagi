@@ -22,7 +22,7 @@ The installer:
 
 Supported installer platforms are Windows x64 and Linux x64. Mortal's published libriichi wheels require Python 3.12. Keep the Mikiri `MODEL-LICENSE.txt` beside its model files.
 
-You can install Epsilon separately with `python install_epsilon.py` if Mortal and Mikiri are already installed. Epsilon model paths are auto-discovered after installation; optional settings can override them.
+You can install Epsilon separately with `python install_epsilon.py` if Mortal and Mikiri are already installed. Epsilon model paths are auto-discovered after installation; optional settings can override them. In Akagi's bot settings, explicitly enable **Enable Epsilon for local self-play analysis** to start the bridge. It defaults to off and should remain off for online games.
 
 ## Model folders
 
@@ -55,7 +55,7 @@ ensemble/
 
 The bridge uses Epsilon's public `LiveTable` API, which is designed to replay MJAI events while retaining only the observing seat's concealed hand. It converts each event batch into an Epsilon observation and evaluates the current legal decision with the official PRISM policy. It supports 3-player and 4-player rules.
 
-The bridge reads the optional `epsilon_model_3p`, `epsilon_model_4p`, and `epsilon_device` settings from Akagi. Leave model paths blank to use the installed snapshots under `models/epsilon/models`. CPU is the default device; use `gpu0` only when the local DJL/PyTorch GPU runtime is correctly installed.
+The bridge runs only when `epsilon_local_selfplay` is enabled. It reads the optional `epsilon_model_3p`, `epsilon_model_4p`, and `epsilon_device` settings from Akagi. Leave model paths blank to use the installed snapshots under `models/epsilon/models`. CPU is the default device; use `gpu0` only when the local DJL/PyTorch GPU runtime is correctly installed.
 
 The source tree is downloaded from the pinned Epsilon commit at install time; it is not copied into Akagi. Epsilon is GPL-3.0. Review its license and model release terms before redistributing the built runtime or weights.
 
