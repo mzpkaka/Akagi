@@ -2,9 +2,6 @@ $ErrorActionPreference = "Stop"
 $Branch = "feature/three-model-integration"
 $RepoDir = Join-Path $env:USERPROFILE "source\Akagi"
 
-if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-    throw "Windows Package Manager (winget) is required. Install/update App Installer from Microsoft Store."
-}
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     Write-Host "Installing Git..." -ForegroundColor Cyan
     $gitInstalled = $false
