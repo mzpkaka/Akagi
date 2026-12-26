@@ -57,7 +57,7 @@ ensemble/
 
 The bridge uses version-matched official APIs. The 3-player adapter uses Epsilon's public `LiveTable` API and `Policy`; the 4-player v760 adapter uses `MjaiRoundState`, `PublicObservation`, `ActionGenerator`, and `ReviewPolicy`. Both consume Akagi's incremental MJAI event batches and expose only the observing seat's concealed hand to the policy. Each adapter evaluates the current legal decision and returns its own Top-1 HUD suggestion.
 
-The bridge runs only when `epsilon_local_selfplay` is enabled. It reads the optional `epsilon_model_3p`, `epsilon_model_4p`, and `epsilon_device` settings from Akagi. Leave model paths blank to use the installed snapshots under `models/epsilon/models`. The installer configures the CPU PyTorch 2.11.0 runtime. GPU inference is not packaged by this installer and needs a separately matched DJL/CUDA native runtime.
+The bridge runs only when `epsilon_local_selfplay` is enabled. It reads the optional `epsilon_model_3p`, `epsilon_model_4p`, and `epsilon_device` settings from Akagi. Leave model paths blank to use the installed snapshots under `models/epsilon/models`. The installer configures the CPU PyTorch 2.11.0 runtime. GPU inference is not packaged by this installer and needs a separately matched DJL/CUDA native runtime. Windows also needs the Microsoft Visual C++ x64 Redistributable for the PyTorch native DLL.
 
 The 4-player v760 and 3-player u3-v413 releases use different Epsilon API generations, so they are built as separate bridge processes rather than mixing incompatible jars. Epsilon code is GPL-3.0 and the published weights are MIT; review both license notices before redistributing the runtime or weights.
 
