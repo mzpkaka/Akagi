@@ -208,7 +208,7 @@ public final class AkagiMjaiBridge4p {
     response.addProperty("type", type);
     JsonObject meta = new JsonObject();
     JsonObject show = new JsonObject();
-    show.addProperty("title", "Epsilon-Prism v760 · Top 1");
+    show.addProperty("title", "Epsilon-Prism v760 - Top 1");
     JsonArray items = new JsonArray();
     JsonObject item = new JsonObject();
     item.addProperty("label", label(action, turnEvent));
@@ -268,7 +268,7 @@ public final class AkagiMjaiBridge4p {
     String tile = action.tileType() >= 0 ? tile(action.tileType(), action.usesAkaTileFromHand()) : "";
     return switch (action.type()) {
       case DAHAI -> "Discard " + tile;
-      case RIICHI_DAHAI -> "Riichi · discard " + tile;
+      case RIICHI_DAHAI -> "Riichi - discard " + tile;
       case TSUMO_AGARI -> "Tsumo";
       case RON_AGARI -> "Ron";
       case CHI -> "Chi " + String.join(" ", strings(tilesFor(action, turnEvent)));
