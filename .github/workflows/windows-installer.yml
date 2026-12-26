@@ -80,13 +80,30 @@ jobs:
           if (-not $zip) { throw "Portable Windows package was not created." }
           New-Item -ItemType Directory -Force "dist/installer-extract" | Out-Null
           Expand-Archive -LiteralPath $zip.FullName -DestinationPath "dist/installer-extract" -Force
-          $package = Get-ChildItem "dist/installer-extract" -Directory | Select-Object -First 1
-          if (-not $package) { throw "Portable package archive was empty." }
+          # Locate the actual application root instead of assuming a fixed ZIP folder layout.
+          # This also handles archives that contain an extra top-level directory.
+          $binary = Get-ChildItem "dist/installer-extract" -Filter "akagi.exe" -File -Recurse |
+            Select-Object -First 1
+          if (-not $binary) {
+            Get-ChildItem "dist/installer-extract" -Recurse |
+              Select-Object FullName, Length |
+              Format-Table -AutoSize | Out-String | Write-Host
+            throw "Portable package archive does not contain akagi.exe."
+          }
+          $packageRoot = $binary.Directory.FullName
           New-Item -ItemType Directory -Force "dist/installer-stage" | Out-Null
-          Copy-Item "$($package.FullName)/*" "dist/installer-stage" -Recurse -Force
+          # Robocopy copies the complete package root, including nested runtime files.
+          & robocopy $packageRoot "dist/installer-stage" /E /COPY:DAT /R:2 /W:2
+          $copyExitCode = $LASTEXITCODE
+          if ($copyExitCode -ge 8) { throw "Failed to stage portable package (robocopy exit code $copyExitCode)." }
+          if (-not (Test-Path "dist/installer-stage/akagi.exe")) {
+            throw "Staging directory is missing akagi.exe after copy."
+          }
           if (-not (Test-Path "dist/installer-stage/Install-Models.cmd")) {
             throw "Model installer helper is missing from package."
           }
+          Write-Host "Staged package from $packageRoot"
+          Get-ChildItem "dist/installer-stage" | Select-Object Name, Length | Format-Table -AutoSize
 
       - name: Install NSIS
         shell: pwsh
