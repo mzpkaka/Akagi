@@ -7,7 +7,7 @@ from __future__ import annotations
 import hashlib, json, os, platform, shutil, subprocess, sys, urllib.request, zipfile
 from pathlib import Path
 
-API = "https://api.github.com/repos/shinkuan/Akagi-MjaiBot-Mortal/releases/tags/v0.1.0"
+RELEASE_BASE = "https://github.com/shinkuan/Akagi-MjaiBot-Mortal/releases/download/v0.1.0"
 ASSETS = {
     "4p": ("release4p.zip", "sha256:757d3cceca9212e7f88e7614157bd404dd8dee682d3007428f66e02d2f6ff670"),
     "3p": ("release3p.zip", "sha256:6890345121062f2d21c3c8e688f7c641a9e92ec2ca79122be8f9cd62ebdbcf3d"),
@@ -40,14 +40,7 @@ def main() -> int:
     if not uv:
         raise SystemExit("uv was not found. Run this from Akagi's environment or install uv first.")
     root = Path(sys.argv[1]).expanduser().resolve() if len(sys.argv) > 1 else Path("backends").resolve()
-    req = urllib.request.Request(API, headers={"User-Agent": "Akagi-Three-Model-Installer"})
-    with urllib.request.urlopen(req, timeout=30) as response:
-        release = json.load(response)
-    urls = {a["name"]: a["browser_download_url"] for a in release.get("assets", [])}
-
     for mode, (asset, digest) in ASSETS.items():
-        if asset not in urls:
-            raise SystemExit(f"Official Mortal release asset not found: {asset}")
         dest = root / f"mortal-{mode}"
         marker = dest / ".akagi-mortal-installed"
         if marker.is_file():
@@ -58,7 +51,7 @@ def main() -> int:
         dest.mkdir(parents=True)
         archive = root / asset
         print(f"Downloading {asset}...")
-        download(urls[asset], archive, digest)
+        download(f"{RELEASE_BASE}/{asset}", archive, digest)
         print(f"Extracting {asset}...")
         extract_safe(archive, dest)
         archive.unlink()
@@ -66,7 +59,7 @@ def main() -> int:
             raise RuntimeError(f"{asset} did not contain bot.py and mortal.pth")
         print(f"Installing Mortal {mode} Python environment (PyTorch download may be large)...")
         subprocess.run([uv, "sync", "--project", str(dest), "--python", "3.12"], check=True)
-        marker.write_text(release["tag_name"], encoding="utf-8")
+        marker.write_text("v0.1.0", encoding="utf-8")
 
     py = "python.exe" if platform.system() == "Windows" else "python"
     for mode in ("4p", "3p"):
