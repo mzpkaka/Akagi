@@ -33,7 +33,7 @@ def exchange(
     timeout: float = 30.0,
 ) -> dict:
     assert process.stdin is not None
-    process.stdin.write(json.dumps(events, separators=(",", ":")) + "\\n")
+    process.stdin.write(json.dumps(events, separators=(",", ":")) + "\n")
     process.stdin.flush()
     deadline = time.monotonic() + timeout
     while True:
