@@ -22,8 +22,8 @@ class MikiriAdapterTests(unittest.TestCase):
     def test_cli_reader_ignores_json_diagnostics_without_mjai_type(self):
         import io
         reply = MODULE.read_cli_reply(io.StringIO(
-            '{"message":"starting model"}\\n'
-            '{"type":"none"}\\n'
+            '{"message":"starting model"}\n'
+            '{"type":"none"}\n'
         ))
         self.assertEqual(reply, {"type": "none"})
 
