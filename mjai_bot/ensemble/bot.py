@@ -210,9 +210,13 @@ def hud_row(name: str, response: dict | None) -> dict:
             "value": "Unavailable",
             "note": (
                 (
-                    "Bridge unavailable; run install_epsilon.py"
-                    if CONFIG.get("epsilon_local_selfplay", False)
-                    else "Enable local self-play analysis in bot settings"
+                    "Epsilon runtime is currently supported on Windows x64 only"
+                    if sys.platform != "win32"
+                    else (
+                        "Bridge unavailable; run install_epsilon.py"
+                        if CONFIG.get("epsilon_local_selfplay", False)
+                        else "Enable local self-play analysis in bot settings"
+                    )
                 )
                 if name == "Epsilon-Prism v2"
                 else "Backend not configured or no response"
