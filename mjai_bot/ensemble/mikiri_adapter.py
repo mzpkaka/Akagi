@@ -25,7 +25,7 @@ def to_backend_reply(result):
             "note": first.get("label") or "First candidate",
             "type": mjai.get("type") or reply.get("type", "none"),
         }
-        pai = mjai.get("pai") or mjai.get("pai")
+        pai = mjai.get("pai")
         if pai:
             row["pais"] = [pai]
         reply["meta"] = {"show": {"title": "Mikiri · top 1", "items": [row]}}
