@@ -1,6 +1,6 @@
 """Download the official Mikiri CLI and 3p/4p model packages.
 
-Run with Python 3.10+ on Windows x64 or Linux x64:
+Run with Python 3.12+ on Windows x64 or Linux x64:
     python install_mikiri.py [destination]
 The script prints the exact paths to enter in Akagi's Ensemble settings.
 """
