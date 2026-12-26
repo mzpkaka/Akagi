@@ -58,10 +58,11 @@ function Install-Dependency([string]$Id, [string]$Name) {
                 }
             }
             if (-not $hasPython) {
-                $page = Invoke-WebRequest -UseBasicParsing -Uri "https://www.python.org/ftp/python/3.12/"
-                $versions = [regex]::Matches($page.Content, "href=`"(3\.12\.\d+/)`"") | ForEach-Object { $_.Groups[1].Value.TrimEnd("/") }
-                $version = $versions | Sort-Object { [version]$_ } -Descending | Select-Object -First 1
-                if (-not $version) { throw "Could not resolve Python 3.12 release." }
+                # Python 3.12.10 is the final 3.12 release with official
+                # Windows executable installers. Later 3.12 security releases
+                # are source-only, so the directory listing is not a valid way
+                # to discover a Windows installer.
+                $version = "3.12.10"
                 $file = "python-$version-amd64.exe"
                 $path = Join-Path $env:TEMP $file
                 Invoke-WebRequest -UseBasicParsing -Uri "https://www.python.org/ftp/python/$version/$file" -OutFile $path
