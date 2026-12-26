@@ -154,7 +154,10 @@ public final class AkagiMjaiBridge4p {
 
   private JsonObject suggestion(JsonArray batch) {
     if (ended || game == null || game.roundNumber() == 0
-        || policyFuture == null || !policyFuture.isDone() || policyFuture.isCompletedExceptionally()) {
+        || policyFuture == null || !policyFuture.isDone()) return none();
+    if (policyFuture.isCompletedExceptionally()) {
+      try { policyFuture.join(); }
+      catch (Exception failure) { System.err.println("[epsilon-4p] model load failed: " + failure.getMessage()); }
       return none();
     }
     try {
