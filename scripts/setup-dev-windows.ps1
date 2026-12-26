@@ -6,11 +6,22 @@ $ToolsDir = Join-Path $RepoRoot ".devtools"
 $ProtocDir = Join-Path $ToolsDir "protoc"
 function Test-Command([string]$Name) { return [bool](Get-Command $Name -ErrorAction SilentlyContinue) }
 function Install-WingetPackage([string]$Id, [string]$Name) {
-    Write-Host ([Environment]::NewLine + "==> Checking $Name") -ForegroundColor Cyan
-    $list = & winget list --id $Id --exact --accept-source-agreements 2>$null | Out-String
-    if ($LASTEXITCODE -eq 0 -and $list -match [regex]::Escape($Id)) { Write-Host "$Name already installed."; return }
-    & winget install --id $Id --exact --silent --accept-package-agreements --accept-source-agreements
-    if ($LASTEXITCODE -ne 0) { throw "Installing $Name failed (winget exit code $LASTEXITCODE). Install it manually, then rerun." }
+    Write-Host ([Environment]::NewLine + "==> Installing/checking $Name") -ForegroundColor Cyan
+    # Avoid "winget list": it refreshes every source and can fail before installation
+    # with "Failed in attempting to update the source: winget".
+    & winget install --id $Id --exact --silent --disable-interactivity --accept-package-agreements --accept-source-agreements
+    if ($LASTEXITCODE -eq 0) { return }
+
+    $firstExitCode = $LASTEXITCODE
+    Write-Warning "winget failed (exit code $firstExitCode). Resetting its package sources and retrying once..."
+    & winget source reset --force
+    if ($LASTEXITCODE -ne 0) {
+        throw "winget source reset failed. Open Microsoft Store, update App Installer, then run 'winget source reset --force' in an Administrator PowerShell and retry."
+    }
+    & winget install --id $Id --exact --silent --disable-interactivity --accept-package-agreements --accept-source-agreements
+    if ($LASTEXITCODE -ne 0) {
+        throw "Installing $Name still failed (winget exit code $LASTEXITCODE). Update App Installer in Microsoft Store, then retry. You can also install '$Name' manually and rerun this script."
+    }
 }
 Write-Host "Akagi Windows development environment setup" -ForegroundColor Green
 Write-Host "Repository: $RepoRoot"
