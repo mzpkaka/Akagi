@@ -20,12 +20,17 @@ def main():
     proc = None
     current_seat = None
     current_model = None
+    pending_start = None
+    pending_seat = 0
+    pending_players = None
 
     def stop():
         nonlocal proc, current_seat, current_model
         if proc is not None and proc.poll() is None:
-            try: proc.terminate()
-            except Exception: pass
+            try:
+                proc.terminate()
+            except Exception:
+                pass
         proc = None
         current_seat = None
         current_model = None
@@ -38,10 +43,22 @@ def main():
         if proc is not None and proc.poll() is None and current_seat == seat and current_model == model:
             return
         stop()
-        proc = subprocess.Popen([cli, "--model", model, "--seat", str(seat), "--bot", bot_id],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=None, text=True,
-            encoding="utf-8", bufsize=1)
+        proc = subprocess.Popen(
+            [cli, "--model", model, "--seat", str(seat), "--bot", bot_id],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=None,
+            text=True, encoding="utf-8", bufsize=1,
+        )
         current_seat, current_model = seat, model
+
+    def send_event(event):
+        if proc is None:
+            return {"type": "none"}
+        proc.stdin.write(json.dumps(event, separators=(",", ":")) + "\n")
+        proc.stdin.flush()
+        reply_line = proc.stdout.readline()
+        if not reply_line:
+            raise RuntimeError("Mikiri CLI exited without a reply")
+        return json.loads(reply_line)
 
     for line in sys.stdin:
         try:
@@ -52,25 +69,32 @@ def main():
             for event in events:
                 kind = event.get("type")
                 if kind == "start_game":
-                    players = len(event.get("names", [])) or 4
-                    start(int(event.get("id", 0)), players)
-                if proc is None:
-                    # Akagi may send an empty pre-game batch.
+                    stop()
+                    pending_start = event
+                    pending_seat = int(event.get("id", 0))
+                    names = event.get("names")
+                    pending_players = len(names) if isinstance(names, list) and names else None
                     continue
-                proc.stdin.write(json.dumps(event, separators=(",", ":")) + "\n")
-                proc.stdin.flush()
-                reply_line = proc.stdout.readline()
-                if not reply_line:
-                    raise RuntimeError("Mikiri CLI exited without a reply")
-                reply = json.loads(reply_line)
+                if kind == "start_kyoku" and proc is None and pending_start is not None:
+                    scores = event.get("scores")
+                    tehais = event.get("tehais")
+                    players = pending_players or (len(scores) if isinstance(scores, list) else None) or (len(tehais) if isinstance(tehais, list) else 4)
+                    start(pending_seat, players)
+                    start_reply = send_event(pending_start)
+                    pending_start = None
+                if proc is None:
+                    continue
+                reply = send_event(event)
                 if reply.get("type") != "none":
                     answer = reply
                 if kind == "end_game":
                     stop()
+                    pending_start = None
             print(json.dumps(answer, separators=(",", ":")), flush=True)
         except Exception as exc:
             print(f"[mikiri-adapter] {exc}", file=sys.stderr)
             stop()
+            pending_start = None
             print('{"type":"none"}', flush=True)
     stop()
 
