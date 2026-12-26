@@ -85,6 +85,7 @@ cp "$ROOT/NOTICE"      "$STAGE/NOTICE"
 if [[ "$OS" == "windows" && -d "$ROOT/mjai_bot/ensemble" ]]; then
   mkdir -p "$STAGE/mjai_bot"
   cp -R "$ROOT/mjai_bot/ensemble" "$STAGE/mjai_bot/ensemble"
+  cp "$ROOT/scripts/install-models.cmd" "$STAGE/Install-Models.cmd"
 fi
 
 cat > "$STAGE/README.txt" <<EOF
