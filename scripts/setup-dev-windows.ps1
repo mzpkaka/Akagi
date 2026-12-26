@@ -134,11 +134,19 @@ $env:Path = (Join-Path $ProtocDir "bin") + ";" + $env:Path
 $env:CARGO_HOME = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE ".cargo" }
 $env:Path = (Join-Path $env:CARGO_HOME "bin") + ";" + $env:Path
 Write-Host ([Environment]::NewLine + "==> Installing Rust stable toolchain") -ForegroundColor Cyan
-if (-not (Test-Command "rustup")) { throw "rustup not found. Close and reopen PowerShell, then rerun." }
-& rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+$rustupExe = Join-Path $env:CARGO_HOME "bin\rustup.exe"
+if (-not (Test-Path $rustupExe)) { throw "rustup.exe was not found at $rustupExe. Close and reopen PowerShell, then rerun." }
+# A stale RUSTUP_TOOLCHAIN override pointing at rustup.exe makes rustup parse
+# its own executable path as a toolchain name. Remove only this invalid override.
+if ($env:RUSTUP_TOOLCHAIN -and $env:RUSTUP_TOOLCHAIN -ieq $rustupExe) {
+    Remove-Item Env:RUSTUP_TOOLCHAIN -ErrorAction SilentlyContinue
+}
+& $rustupExe toolchain install stable --profile minimal --component rustfmt --component clippy
 if ($LASTEXITCODE -ne 0) { throw "Rust stable toolchain installation failed." }
-& rustup default stable
+& $rustupExe default stable
 if ($LASTEXITCODE -ne 0) { throw "Could not set Rust stable as default." }
+& $rustupExe show active-toolchain
+if ($LASTEXITCODE -ne 0) { throw "Rust stable was installed but the active toolchain could not be verified." }
 Write-Host ([Environment]::NewLine + "==> Installing frontend dependencies") -ForegroundColor Cyan
 Push-Location (Join-Path $RepoRoot "frontend")
 try { & npm ci; if ($LASTEXITCODE -ne 0) { throw "npm ci failed." } } finally { Pop-Location }
