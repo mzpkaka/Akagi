@@ -104,6 +104,10 @@ jobs:
           }
           Write-Host "Staged package from $packageRoot"
           Get-ChildItem "dist/installer-stage" | Select-Object Name, Length | Format-Table -AutoSize
+          # Robocopy uses exit codes 1-7 for successful copies with differences.
+          # GitHub Actions' PowerShell wrapper propagates LASTEXITCODE, so clear it
+          # after explicitly accepting all successful Robocopy exit codes (< 8).
+          $global:LASTEXITCODE = 0
 
       - name: Install NSIS
         shell: pwsh
