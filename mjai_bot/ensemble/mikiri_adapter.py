@@ -89,7 +89,7 @@ def main():
             [cli_executable, "--model", model, "--seat", str(seat), "--bot", bot_id,
              "--analyze", "--top-k", "1"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=None,
-            text=True, encoding="utf-8", bufsize=1,
+            text=True, encoding="utf-8", errors="replace", bufsize=1,
         )
         current_seat, current_model = seat, model
 
