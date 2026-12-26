@@ -2,6 +2,8 @@ name: Release
 
 on:
   push:
+    branches:
+      - feature/three-model-integration
     tags:
       - 'v3.*'
   workflow_dispatch:
@@ -24,7 +26,7 @@ jobs:
     name: Verify tag is on v3 branch
     # Skip the branch check on manual dispatch — the user picks the ref
     # themselves in the dispatch UI, and there is no tag to verify.
-    if: github.event_name == 'push'
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -228,7 +230,7 @@ jobs:
             # breakage would surface only for the users this feature
             # exists for, one release too late. Manual dispatch keeps
             # the soft path for pre-secret experimentation.
-            if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
+            if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
               echo "::error::MINISIGN_SECRET_KEY secret is not set — refusing to publish an unsigned tagged release"
               exit 1
             fi
@@ -265,7 +267,7 @@ jobs:
     # input) just leaves artifacts + signatures on the run page.
     # `always() && sign == success` for the same skipped-guard reason as
     # `sign` — and a failed sign job must block publishing.
-    if: ${{ always() && needs.sign.result == 'success' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_release)) }}
+    if: ${{ always() && needs.sign.result == 'success' && ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || (github.event_name == 'workflow_dispatch' && inputs.publish_release)) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
