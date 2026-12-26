@@ -45,6 +45,17 @@ def _default_mortal_command(players: int) -> str:
     return ""
 
 
+def _default_epsilon_command() -> str:
+    java = shutil.which("java")
+    runtime = BOT_DIR / "models" / "epsilon" / "runtime"
+    bridge = runtime / "epsilon-akagi-bridge.jar"
+    epsilon = runtime / "epsilon-reviewer.jar"
+    if not java or not bridge.is_file() or not epsilon.is_file():
+        return ""
+    classpath = os.pathsep.join((str(bridge), str(epsilon)))
+    return shlex.join([java, "-cp", classpath, "com.epsilon.reviewer.AkagiMjaiBridge"])
+
+
 def command_for(name: str, players: int) -> str:
     base = COMMAND_KEYS[name]
     suffix = "3p" if players == 3 else "4p"
@@ -53,6 +64,8 @@ def command_for(name: str, players: int) -> str:
         return configured
     if name == "Mortal":
         return _default_mortal_command(players)
+    if name == "Epsilon-Prism v2":
+        return _default_epsilon_command()
     if name == "Mikiri":
         return f'"{sys.executable}" "{BOT_DIR / "mikiri_adapter.py"}"'
     return ""
