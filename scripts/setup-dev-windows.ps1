@@ -16,8 +16,9 @@ Write-Host "Akagi Windows development environment setup" -ForegroundColor Green
 Write-Host "Repository: $RepoRoot"
 if (-not (Test-Command "winget")) { throw "winget is required. Install/update App Installer from Microsoft Store, then rerun." }
 Install-WingetPackage "Microsoft.VisualStudio.2022.BuildTools" "Visual Studio 2022 Build Tools"
-$vsInstaller = Join-Path $env:ProgramFiles "Microsoft Visual Studio\Installer\vs_installer.exe"
-$vsRoot = Join-Path $env:ProgramFiles "Microsoft Visual Studio\2022\BuildTools"
+$vsBase = [Environment]::GetFolderPath("ProgramFilesX86")
+$vsInstaller = Join-Path $vsBase "Microsoft Visual Studio\Installer\vs_installer.exe"
+$vsRoot = Join-Path $vsBase "Microsoft Visual Studio\2022\BuildTools"
 if ((Test-Path $vsInstaller) -and -not (Test-Path (Join-Path $vsRoot "VC\Tools\MSVC"))) {
     Write-Host "Adding the Visual C++ workload..." -ForegroundColor Cyan
     & $vsInstaller modify --installPath $vsRoot --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --quiet --wait --norestart
@@ -43,6 +44,7 @@ if (-not (Test-Path (Join-Path $ProtocDir "bin\protoc.exe"))) {
     if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
     Expand-Archive -LiteralPath $archive -DestinationPath $staging -Force
     if (Test-Path $ProtocDir) { Remove-Item $ProtocDir -Recurse -Force }
+    New-Item -ItemType Directory -Force $ProtocDir | Out-Null
     Move-Item (Join-Path $staging "bin") $ProtocDir
     Remove-Item $staging -Recurse -Force
     Remove-Item $archive -Force
