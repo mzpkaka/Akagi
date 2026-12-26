@@ -7,25 +7,74 @@ $ProtocDir = Join-Path $ToolsDir "protoc"
 function Test-Command([string]$Name) { return [bool](Get-Command $Name -ErrorAction SilentlyContinue) }
 function Install-WingetPackage([string]$Id, [string]$Name) {
     Write-Host ([Environment]::NewLine + "==> Installing/checking $Name") -ForegroundColor Cyan
-    # Avoid "winget list": it refreshes every source and can fail before installation
-    # with "Failed in attempting to update the source: winget".
-    & winget install --id $Id --exact --silent --disable-interactivity --accept-package-agreements --accept-source-agreements
-    if ($LASTEXITCODE -eq 0) { return }
-
-    $firstExitCode = $LASTEXITCODE
-    Write-Warning "winget failed (exit code $firstExitCode). Resetting its package sources and retrying once..."
-    & winget source reset --force
-    if ($LASTEXITCODE -ne 0) {
-        throw "winget source reset failed. Open Microsoft Store, update App Installer, then run 'winget source reset --force' in an Administrator PowerShell and retry."
-    }
-    & winget install --id $Id --exact --silent --disable-interactivity --accept-package-agreements --accept-source-agreements
-    if ($LASTEXITCODE -ne 0) {
-        throw "Installing $Name still failed (winget exit code $LASTEXITCODE). Update App Installer in Microsoft Store, then retry. You can also install '$Name' manually and rerun this script."
+    switch ($Id) {
+        "Microsoft.VisualStudio.2022.BuildTools" {
+            $base = [Environment]::GetFolderPath("ProgramFilesX86")
+            $root = Join-Path $base "Microsoft Visual Studio\2022\BuildTools"
+            if (-not (Test-Path (Join-Path $root "VC\Tools\MSVC"))) {
+                $bootstrapper = Join-Path $env:TEMP "vs_BuildTools.exe"
+                Invoke-WebRequest -UseBasicParsing -Uri "https://aka.ms/vs/17/release/vs_BuildTools.exe" -OutFile $bootstrapper
+                $p = Start-Process $bootstrapper -ArgumentList @("--quiet","--wait","--norestart","--installPath",$root,"--add","Microsoft.VisualStudio.Workload.VCTools","--includeRecommended") -Wait -PassThru
+                Remove-Item $bootstrapper -Force -ErrorAction SilentlyContinue
+                if ($p.ExitCode -notin @(0,3010)) { throw "Visual Studio Build Tools install failed: $($p.ExitCode)" }
+            }
+        }
+        "Git.Git" { if (-not (Test-Command "git")) { throw "Git must be installed by setup-akagi-dev.ps1 before this script runs." } }
+        "Rustlang.Rustup" {
+            if (-not (Test-Command "rustup")) {
+                $installer = Join-Path $env:TEMP "rustup-init.exe"
+                Invoke-WebRequest -UseBasicParsing -Uri "https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe" -OutFile $installer
+                $p = Start-Process $installer -ArgumentList @("-y","--default-toolchain","stable","--profile","minimal","--component","rustfmt","--component","clippy") -Wait -PassThru
+                Remove-Item $installer -Force -ErrorAction SilentlyContinue
+                if ($p.ExitCode -ne 0) { throw "rustup installation failed: $($p.ExitCode)" }
+            }
+        }
+        "OpenJS.NodeJS.LTS" {
+            if (-not (Test-Command "node") -or -not (Test-Command "npm")) {
+                $index = Invoke-RestMethod -UseBasicParsing -Uri "https://nodejs.org/dist/index.json"
+                $release = $index | Where-Object { $_.lts -and $_.files -contains "win-x64-msi" } | Select-Object -First 1
+                if (-not $release) { throw "Could not resolve Node.js LTS installer." }
+                $msi = Join-Path $env:TEMP "node-lts-x64.msi"
+                Invoke-WebRequest -UseBasicParsing -Uri ("https://nodejs.org/dist/{0}/node-{0}-x64.msi" -f $release.version) -OutFile $msi
+                $p = Start-Process msiexec.exe -ArgumentList @("/i",$msi,"/qn","/norestart") -Wait -PassThru
+                Remove-Item $msi -Force -ErrorAction SilentlyContinue
+                if ($p.ExitCode -notin @(0,3010)) { throw "Node.js install failed: $($p.ExitCode)" }
+            }
+        }
+        "Python.Python.3.12" {
+            $hasPython = $false
+            if (Test-Command "py") { & py -3.12 --version *> $null; $hasPython = ($LASTEXITCODE -eq 0) }
+            if (-not $hasPython) {
+                $page = Invoke-WebRequest -UseBasicParsing -Uri "https://www.python.org/ftp/python/3.12/"
+                $versions = [regex]::Matches($page.Content, "href=`"(3\.12\.\d+/)`"") | ForEach-Object { $_.Groups[1].Value.TrimEnd("/") }
+                $version = $versions | Sort-Object { [version]$_ } -Descending | Select-Object -First 1
+                if (-not $version) { throw "Could not resolve Python 3.12 release." }
+                $file = "python-$version-amd64.exe"
+                $path = Join-Path $env:TEMP $file
+                Invoke-WebRequest -UseBasicParsing -Uri "https://www.python.org/ftp/python/$version/$file" -OutFile $path
+                $sig = Get-AuthenticodeSignature $path
+                if ($sig.Status -ne "Valid") { throw "Python installer signature validation failed." }
+                $p = Start-Process $path -ArgumentList @("/quiet","InstallAllUsers=0","PrependPath=1","Include_launcher=1","Include_test=0") -Wait -PassThru
+                Remove-Item $path -Force -ErrorAction SilentlyContinue
+                if ($p.ExitCode -ne 0) { throw "Python install failed: $($p.ExitCode)" }
+            }
+        }
+        "EclipseAdoptium.Temurin.21.JDK" {
+            $hasJava21 = $false
+            if (Test-Command "java") { $v = (& java -version 2>&1 | Out-String); $hasJava21 = ($v -match 'version "21') }
+            if (-not $hasJava21) {
+                $msi = Join-Path $env:TEMP "temurin-jdk-21-x64.msi"
+                Invoke-WebRequest -UseBasicParsing -Uri "https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk" -OutFile $msi
+                $p = Start-Process msiexec.exe -ArgumentList @("/i",$msi,"/qn","/norestart") -Wait -PassThru
+                Remove-Item $msi -Force -ErrorAction SilentlyContinue
+                if ($p.ExitCode -notin @(0,3010)) { throw "Temurin JDK install failed: $($p.ExitCode)" }
+            }
+        }
+        default { throw "Unsupported setup package: $Id" }
     }
 }
 Write-Host "Akagi Windows development environment setup" -ForegroundColor Green
 Write-Host "Repository: $RepoRoot"
-if (-not (Test-Command "winget")) { throw "winget is required. Install/update App Installer from Microsoft Store, then rerun." }
 Install-WingetPackage "Microsoft.VisualStudio.2022.BuildTools" "Visual Studio 2022 Build Tools"
 $vsBase = [Environment]::GetFolderPath("ProgramFilesX86")
 $vsInstaller = Join-Path $vsBase "Microsoft Visual Studio\Installer\vs_installer.exe"
