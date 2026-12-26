@@ -48,3 +48,15 @@ type = "string"
 label = "Mikiri bot profile"
 default = "B"
 help = "Bot ID from the Mikiri bot catalog."
+
+[settings.mortal_command_4p]
+type = "string"
+label = "Mortal 4-player command"
+default = ""
+help = "Persistent Mortal MJAI process for 4-player games. Takes priority over the generic Mortal command."
+
+[settings.mortal_command_3p]
+type = "string"
+label = "Mortal 3-player command"
+default = ""
+help = "Persistent Mortal MJAI process for 3-player games. Takes priority over the generic Mortal command."
