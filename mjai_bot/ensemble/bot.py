@@ -179,6 +179,7 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
                     stderr=None,
                     text=True,
                     encoding="utf-8",
+                    errors="replace",
                     bufsize=1,
                     cwd=child_cwd,
                     env=child_env,
