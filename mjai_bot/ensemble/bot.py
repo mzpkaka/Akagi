@@ -169,6 +169,8 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
                     config_path = child_env.get("AKAGI_BOT_CONFIG")
                     if config_path:
                         child_env["AKAGI_BOT_CONFIG"] = str(Path(config_path).resolve())
+                    child_env.setdefault("PYTORCH_VERSION", "2.11.0")
+                    child_env.setdefault("PYTORCH_FLAVOR", "cpu")
                     child_cwd = str(BOT_DIR)
                 proc = subprocess.Popen(
                     argv,
