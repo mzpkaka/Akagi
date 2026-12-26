@@ -31,6 +31,10 @@ PROCESS_COMMANDS: dict[str, str | None] = {name: None for name in NAMES}
 
 
 def command_for(name: str, players: int) -> str:
+    # Epsilon-Prism's upstream release explicitly forbids live AI assistance
+    # in online human matches; keep it out of the real-time MJAI pipeline.
+    if name == "Epsilon-Prism v2":
+        return ""
     base = COMMAND_KEYS[name]
     suffix = "3p" if players == 3 else "4p"
     return str(CONFIG.get(f"{base}_{suffix}") or CONFIG.get(base, "")).strip()
@@ -108,7 +112,11 @@ def hud_row(name: str, response: dict | None) -> dict:
         return {
             "label": name,
             "value": "Unavailable",
-            "note": "Backend not configured or no response",
+            "note": (
+                "Offline replay only · not available in live online matches"
+                if name == "Epsilon-Prism v2"
+                else "Backend not configured or no response"
+            ),
         }
     action = {key: value for key, value in response.items() if key not in ("meta", "debug")}
     kind = action.get("type", "none")
