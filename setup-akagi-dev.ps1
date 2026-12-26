@@ -9,35 +9,30 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     Write-Host "Installing Git..." -ForegroundColor Cyan
     $gitInstalled = $false
 
-    # Try winget first, repairing its default source if its local source metadata is broken.
-    try {
-        & winget install --id Git.Git --exact --silent --accept-package-agreements --accept-source-agreements
-        if ($LASTEXITCODE -eq 0) { $gitInstalled = $true }
-    } catch { Write-Warning "winget could not install Git: $($_.Exception.Message)" }
-    if (-not $gitInstalled) {
-        Write-Warning "Resetting winget sources and retrying Git installation..."
-        try {
-            & winget source reset --force
-            if ($LASTEXITCODE -eq 0) {
-                & winget source update
-                if ($LASTEXITCODE -eq 0) {
-                    & winget install --id Git.Git --exact --silent --accept-package-agreements --accept-source-agreements
-                    if ($LASTEXITCODE -eq 0) { $gitInstalled = $true }
-                }
-            }
-        } catch { Write-Warning "winget source recovery failed: $($_.Exception.Message)" }
-    }
-
-    # Do not make the bootstrap depend on winget: install Git for Windows directly.
-    if (-not $gitInstalled) {
-        Write-Host "Falling back to the official Git for Windows installer..." -ForegroundColor Yellow
-        # git-scm.com redirects directly to the current official Git for Windows installer.
-        # This avoids the GitHub Releases API and its unauthenticated rate limits.
-        $installer = Join-Path $env:TEMP "Git-for-Windows-64-bit.exe"
-        Invoke-WebRequest -Uri "https://git-scm.com/download/win" -OutFile $installer -MaximumRedirection 10
-        if (-not (Test-Path $installer) -or (Get-Item $installer).Length -lt 10MB) {
-            throw "The official Git for Windows download did not return a valid installer. Download it manually from https://git-scm.com/download/win"
+    # The machine's winget source is known to be broken; avoid invoking winget here.
+    # Resolve the current x64 installer link from the official Git for Windows download page.
+    Write-Host "Downloading Git from the official Git for Windows site..." -ForegroundColor Yellow
+    $downloadPage = Invoke-WebRequest -Uri "https://git-scm.com/downloads/win" -MaximumRedirection 10 -Headers @{ "User-Agent" = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36" }
+    $pageHtml = $downloadPage.Content
+    $downloadMatch = [regex]::Match($pageHtml, '(?i)https?://[^"''\s<>]+/Git-[^"''\s<>]*-64-bit\.exe')
+    if (-not $downloadMatch.Success) {
+        $downloadMatch = [regex]::Match($pageHtml, '(?i)href=["'']([^"'']*Git-[^"'']*-64-bit\.exe)["'']')
+        if ($downloadMatch.Success) {
+            $downloadUrl = [System.Net.WebUtility]::HtmlDecode($downloadMatch.Groups[1].Value)
+            if ($downloadUrl.StartsWith("/")) { $downloadUrl = "https://git-scm.com$downloadUrl" }
         }
+    } else {
+        $downloadUrl = [System.Net.WebUtility]::HtmlDecode($downloadMatch.Value)
+    }
+    if (-not $downloadUrl) {
+        throw "Could not locate the x64 installer link on the official Git download page. Please download Git manually from https://git-scm.com/downloads/win"
+    }
+    $installer = Join-Path $env:TEMP "Git-for-Windows-64-bit.exe"
+    Invoke-WebRequest -Uri $downloadUrl -OutFile $installer -MaximumRedirection 10
+    if (-not (Test-Path $installer) -or (Get-Item $installer).Length -lt 10MB) {
+        throw "The official Git for Windows download was incomplete. Please download Git manually from https://git-scm.com/downloads/win"
+    }
+    if (-not $gitInstalled) {
         $process = Start-Process -FilePath $installer -ArgumentList "/VERYSILENT", "/NORESTART", "/SP-", "/SUPPRESSMSGBOXES" -Wait -PassThru
         Remove-Item $installer -Force -ErrorAction SilentlyContinue
         if ($process.ExitCode -ne 0) { throw "Git for Windows installer failed with exit code $($process.ExitCode)." }
