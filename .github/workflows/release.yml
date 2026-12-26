@@ -168,8 +168,6 @@ jobs:
       - name: Build Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
-        env:
-          APP_VERSION: ${{ env.APP_VERSION }}
         run: |
           choco install innosetup --no-progress -y
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
