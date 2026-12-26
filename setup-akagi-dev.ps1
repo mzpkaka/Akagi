@@ -4,41 +4,75 @@ $RepoDir = Join-Path $env:USERPROFILE "source\Akagi"
 
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     Write-Host "Installing Git..." -ForegroundColor Cyan
-    $gitInstalled = $false
-
-    # The machine's winget source is known to be broken; avoid invoking winget here.
-    # Resolve the current x64 installer link from the official Git for Windows download page.
-    Write-Host "Downloading Git from the official Git for Windows site..." -ForegroundColor Yellow
-    $downloadPage = Invoke-WebRequest -Uri "https://git-scm.com/downloads/win" -MaximumRedirection 10 -Headers @{ "User-Agent" = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36" }
-    $pageHtml = $downloadPage.Content
-    $downloadMatch = [regex]::Match($pageHtml, '(?i)https?://[^"''\s<>]+/Git-[^"''\s<>]*-64-bit\.exe')
-    if (-not $downloadMatch.Success) {
-        $downloadMatch = [regex]::Match($pageHtml, '(?i)href=["'']([^"'']*Git-[^"'']*-64-bit\.exe)["'']')
-        if ($downloadMatch.Success) {
-            $downloadUrl = [System.Net.WebUtility]::HtmlDecode($downloadMatch.Groups[1].Value)
-            if ($downloadUrl.StartsWith("/")) { $downloadUrl = "https://git-scm.com$downloadUrl" }
-        }
-    } else {
-        $downloadUrl = [System.Net.WebUtility]::HtmlDecode($downloadMatch.Value)
-    }
-    if (-not $downloadUrl) {
-        throw "Could not locate the x64 installer link on the official Git download page. Please download Git manually from https://git-scm.com/downloads/win"
-    }
     $installer = Join-Path $env:TEMP "Git-for-Windows-64-bit.exe"
-    Invoke-WebRequest -Uri $downloadUrl -OutFile $installer -MaximumRedirection 10
+    $downloadUrl = $null
+    $releaseTag = $null
+
+    # Resolve the latest official release without the GitHub Releases API.
+    Write-Host "Resolving the latest Git for Windows x64 installer..." -ForegroundColor Yellow
+    try {
+        $releasePage = Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/git-for-windows/git/releases/latest" -MaximumRedirection 10
+        $releaseUri = $releasePage.BaseResponse.ResponseUri.AbsoluteUri
+        if ($releaseUri -match "/releases/tag/(v[^/?#]+)") { $releaseTag = $Matches[1] }
+    } catch {
+        Write-Warning "Could not resolve the GitHub release page: $($_.Exception.Message)"
+    }
+
+    if ($releaseTag) {
+        try {
+            $assetsPage = Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/git-for-windows/git/releases/expanded_assets/$releaseTag" -MaximumRedirection 10
+            $assetMatch = [regex]::Match($assetsPage.Content, '(?i)href=["'']([^"'']*/releases/download/[^"'']*/Git-[^"'']+-64-bit\.exe)["'']')
+            if ($assetMatch.Success) {
+                $downloadUrl = [System.Net.WebUtility]::HtmlDecode($assetMatch.Groups[1].Value)
+                if ($downloadUrl.StartsWith("/")) { $downloadUrl = "https://github.com$downloadUrl" }
+            }
+        } catch {
+            Write-Warning "Could not read the official Git release assets: $($_.Exception.Message)"
+        }
+    }
+
+    if (-not $downloadUrl) {
+        Write-Host "Trying the official Git download page..." -ForegroundColor Yellow
+        try {
+            $downloadPage = Invoke-WebRequest -UseBasicParsing -Uri "https://git-scm.com/downloads/win" -MaximumRedirection 10
+            $matches = [regex]::Matches($downloadPage.Content, '(?i)(?:https?:)?//[^"''\s<>]*Git-[^"''\s<>]*-64-bit\.exe|href=["'']([^"'']*Git-[^"'']*-64-bit\.exe)["'']')
+            foreach ($match in $matches) {
+                $candidate = if ($match.Groups[1].Success) { $match.Groups[1].Value } else { $match.Value }
+                $candidate = [System.Net.WebUtility]::HtmlDecode($candidate)
+                if ($candidate.StartsWith("//")) { $candidate = "https:$candidate" }
+                elseif ($candidate.StartsWith("/")) { $candidate = "https://git-scm.com$candidate" }
+                if ($candidate -match '^https://') { $downloadUrl = $candidate; break }
+            }
+        } catch {
+            Write-Warning "Could not read the official Git download page: $($_.Exception.Message)"
+        }
+    }
+
+    if (-not $downloadUrl) {
+        throw "Could not resolve the official Git for Windows x64 installer. Download it manually from https://git-scm.com/install/win and rerun this script."
+    }
+
+    Write-Host "Downloading Git installer..." -ForegroundColor Yellow
+    Invoke-WebRequest -UseBasicParsing -Uri $downloadUrl -OutFile $installer -MaximumRedirection 10
     if (-not (Test-Path $installer) -or (Get-Item $installer).Length -lt 10MB) {
-        throw "The official Git for Windows download was incomplete. Please download Git manually from https://git-scm.com/downloads/win"
-    }
-    if (-not $gitInstalled) {
-        $process = Start-Process -FilePath $installer -ArgumentList "/VERYSILENT", "/NORESTART", "/SP-", "/SUPPRESSMSGBOXES" -Wait -PassThru
         Remove-Item $installer -Force -ErrorAction SilentlyContinue
-        if ($process.ExitCode -ne 0) { throw "Git for Windows installer failed with exit code $($process.ExitCode)." }
+        throw "The Git installer download was incomplete or was not an executable. Download Git manually from https://git-scm.com/install/win"
     }
+
+    $signature = Get-AuthenticodeSignature -FilePath $installer
+    if ($signature.Status -ne "Valid") {
+        Remove-Item $installer -Force -ErrorAction SilentlyContinue
+        throw "The downloaded Git installer did not have a valid Windows code signature. Refusing to run it."
+    }
+
+    $process = Start-Process -FilePath $installer -ArgumentList "/VERYSILENT", "/NORESTART", "/SP-", "/SUPPRESSMSGBOXES" -Wait -PassThru
+    Remove-Item $installer -Force -ErrorAction SilentlyContinue
+    if ($process.ExitCode -ne 0) { throw "Git for Windows installer failed with exit code $($process.ExitCode)." }
 
     $gitCandidates = @(
         (Join-Path $env:ProgramFiles "Git\cmd\git.exe"),
         (Join-Path $env:ProgramFiles "Git\bin\git.exe"),
-        (Join-Path ${env:ProgramFiles(x86)} "Git\cmd\git.exe")
+        (Join-Path \${env:ProgramFiles(x86)} "Git\cmd\git.exe")
     )
     $gitExe = $gitCandidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
     if ($gitExe) {
