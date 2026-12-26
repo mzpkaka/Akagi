@@ -42,8 +42,16 @@ def read_cli_reply(stream):
         except json.JSONDecodeError:
             print(f"[mikiri-adapter] ignored CLI output: {line.rstrip()}", file=sys.stderr)
             continue
-        # MJAI protocol messages always carry a string `type` field.
-        if isinstance(value, dict) and isinstance(value.get("type"), str):
+        # In --analyze mode Mikiri emits a SessionStepResult (acted/reply/top_k),
+        # not a bare MJAI event. Accept both that payload and direct MJAI replies;
+        # otherwise a valid analysis result is skipped and the reader waits for EOF.
+        if isinstance(value, dict) and (
+            isinstance(value.get("type"), str)
+            or (
+                isinstance(value.get("acted"), bool)
+                and ("reply" in value or "top_k" in value)
+            )
+        ):
             return value
         print(f"[mikiri-adapter] ignored non-protocol CLI output: {line.rstrip()}", file=sys.stderr)
 
