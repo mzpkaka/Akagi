@@ -13,6 +13,12 @@ label = "Mortal analysis command"
 default = ""
 help = "Persistent MJAI JSONL adapter command."
 
+[settings.epsilon_local_selfplay]
+type = "bool"
+label = "Enable Epsilon for local self-play analysis"
+default = false
+help = "Keep disabled for online games. This development-only switch enables Epsilon recommendations for local self-play testing."
+
 [settings.epsilon_command]
 type = "string"
 label = "Epsilon local MJAI bridge command"
