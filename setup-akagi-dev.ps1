@@ -16,7 +16,15 @@ if (-not (Test-Path (Join-Path $RepoDir ".git"))) {
     git clone --branch $Branch --single-branch https://github.com/mzpkaka/Akagi.git $RepoDir
     if ($LASTEXITCODE -ne 0) { throw "Could not clone the Akagi development branch." }
 } else {
-    Write-Host "Using existing checkout at $RepoDir. No local changes will be overwritten."
+    Set-Location $RepoDir
+    $dirty = git status --porcelain
+    if ($LASTEXITCODE -ne 0) { throw "Could not inspect the existing Akagi checkout." }
+    if ($dirty) {
+        Write-Warning "Existing checkout has local changes; leaving it untouched. The setup script will use its current files."
+    } else {
+        git pull --ff-only origin $Branch
+        if ($LASTEXITCODE -ne 0) { throw "Could not fast-forward the existing Akagi checkout." }
+    }
 }
 Set-Location $RepoDir
 Set-ExecutionPolicy -Scope Process Bypass -Force
