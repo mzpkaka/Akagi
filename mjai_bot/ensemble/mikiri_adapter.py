@@ -42,9 +42,10 @@ def read_cli_reply(stream):
         except json.JSONDecodeError:
             print(f"[mikiri-adapter] ignored CLI output: {line.rstrip()}", file=sys.stderr)
             continue
-        if isinstance(value, dict):
+        # MJAI protocol messages always carry a string `type` field.
+        if isinstance(value, dict) and isinstance(value.get("type"), str):
             return value
-        print("[mikiri-adapter] ignored non-object CLI output", file=sys.stderr)
+        print(f"[mikiri-adapter] ignored non-protocol CLI output: {line.rstrip()}", file=sys.stderr)
 
 
 def main():
@@ -148,7 +149,10 @@ def main():
                     pending_start = None
             print(json.dumps(answer, separators=(",", ":")), flush=True)
         except Exception as exc:
-            print(f"[mikiri-adapter] {exc}", file=sys.stderr)
+            exit_code = proc.poll() if proc is not None else None
+            print(f"[mikiri-adapter] {type(exc).__name__}: {exc}; Mikiri CLI exit code={exit_code}", file=sys.stderr)
+            import traceback
+            traceback.print_exc(file=sys.stderr)
             stop()
             pending_start = None
             print('{"type":"none"}', flush=True)
