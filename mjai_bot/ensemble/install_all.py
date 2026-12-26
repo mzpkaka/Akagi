@@ -71,8 +71,11 @@ def main() -> int:
     print("\n[2/3] Installing Mikiri runtime + 3P/4P model files...")
     run("install_mikiri.py", str(ROOT / "models" / "mikiri"), env=env)
 
-    print("\n[3/3] Building the local Epsilon MJAI bridge and installing 3P/4P snapshots...")
-    run("install_epsilon.py", env=env)
+    if sys.platform == "win32":
+        print("\n[3/3] Installing the local Epsilon MJAI bridge and 3P/4P snapshots...")
+        run("install_epsilon.py", env=env)
+    else:
+        print("\n[3/3] Skipping Epsilon: official release JNI is currently verified on Windows x64 only.")
 
     print("\nInstallation complete.")
     print(f"  Mortal weights/runtime: {ROOT / 'backends'}")
