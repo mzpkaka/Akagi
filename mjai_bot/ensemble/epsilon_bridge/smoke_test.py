@@ -111,7 +111,8 @@ def check_mode(mode: str) -> None:
             reply = exchange(process, lines, [draw])
             items = ((reply.get("meta") or {}).get("show") or {}).get("items") or []
             if items:
-                print(f"Epsilon {mode} Top-1 smoke test passed: {items[0].get('label')}")
+                message = f"Epsilon {mode} Top-1 smoke test passed: {items[0].get('label')}"
+                print(message.encode("ascii", "backslashreplace").decode("ascii"))
                 return
             time.sleep(1)
         raise TimeoutError(f"Epsilon {mode} model did not produce a Top-1 suggestion within 240 seconds")
