@@ -42,7 +42,7 @@ help = "Optional override. Leave blank to use models/epsilon/models/3p."
 type = "string"
 label = "Epsilon inference device"
 default = "cpu"
-help = "Use cpu or gpu:0. CPU is the safe default."
+help = "This installer provides the CPU runtime (PyTorch 2.11.0). GPU requires a separate matching native runtime."
 
 [settings.mikiri_command]
 type = "string"
