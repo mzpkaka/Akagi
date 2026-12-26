@@ -95,9 +95,16 @@ if (-not (Test-Path $gitBash)) { throw "Git Bash was not found after Git install
 New-Item -ItemType Directory -Force $ToolsDir | Out-Null
 if (-not (Test-Path (Join-Path $ProtocDir "bin\protoc.exe"))) {
     Write-Host ([Environment]::NewLine + "==> Downloading Protocol Buffers compiler (protoc)") -ForegroundColor Cyan
-    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/protocolbuffers/protobuf/releases/latest" -Headers @{ "User-Agent" = "Akagi-Dev-Setup" }
-    $asset = $release.assets | Where-Object { $_.name -match "win64\.zip$" } | Select-Object -First 1
-    if (-not $asset) { throw "Could not find a Windows x64 protoc archive in latest protobuf release." }
+    $releasePage = Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/protocolbuffers/protobuf/releases/latest" -MaximumRedirection 10
+    $releaseUri = $releasePage.BaseResponse.ResponseUri.AbsoluteUri
+    if ($releaseUri -notmatch "/releases/tag/(v[^/?#]+)") { throw "Could not resolve the latest protobuf release tag." }
+    $protoTag = $Matches[1]
+    $assetsPage = Invoke-WebRequest -UseBasicParsing -Uri ("https://github.com/protocolbuffers/protobuf/releases/expanded_assets/" + $protoTag) -MaximumRedirection 10
+    $assetMatch = [regex]::Match($assetsPage.Content, '(?i)href="([^"]*/releases/download/[^"]*/protoc-[^"]+-win64\.zip)"')
+    if (-not $assetMatch.Success) { throw "Could not locate the Windows x64 protoc archive in official release assets." }
+    $assetUrl = [System.Net.WebUtility]::HtmlDecode($assetMatch.Groups[1].Value)
+    if ($assetUrl.StartsWith("/")) { $assetUrl = "https://github.com" + $assetUrl }
+    $asset = [pscustomobject]@{ name = "protoc-win64.zip"; browser_download_url = $assetUrl }
     $archive = Join-Path $env:TEMP $asset.name
     Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $archive
     $staging = Join-Path $ToolsDir "protoc-extract"
