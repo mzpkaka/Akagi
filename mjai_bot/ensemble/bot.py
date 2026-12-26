@@ -88,7 +88,10 @@ def _readline_with_timeout(stream, timeout: float = 4.0) -> str:
             result.put((False, exc))
 
     threading.Thread(target=read, name="ensemble-stdout-reader", daemon=True).start()
-    ok, value = result.get(timeout=timeout)
+    try:
+        ok, value = result.get(timeout=timeout)
+    except queue.Empty as exc:
+        raise TimeoutError("backend response timed out") from exc
     if not ok:
         raise value  # type: ignore[misc]
     return str(value)
