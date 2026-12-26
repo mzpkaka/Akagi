@@ -2,7 +2,8 @@
 
 Run with Python 3.12+ on Windows x64 or Linux x64:
     python install_mikiri.py [destination]
-The script prints the exact paths to enter in Akagi's Ensemble settings.
+When installed in the default Ensemble directory, the adapter discovers the
+CLI and model files automatically; no paths need to be entered in Akagi.
 """
 from __future__ import annotations
 import hashlib, json, platform, shutil, sys, tarfile, urllib.request, zipfile
@@ -99,11 +100,11 @@ def main() -> int:
     cli = matches[0]
     if system == "Linux":
         cli.chmod(cli.stat().st_mode | 0o111)
-    print("\nMikiri installed. Enter these paths in Akagi → Bots → Ensemble:")
-    print(f"Mikiri CLI: {cli}")
-    print(f"4-player model: {model_dir / 'riichi-4p-2613.safetensors'}")
-    print(f"3-player model: {model_dir / 'riichi-3p-2613.safetensors'}")
-    print(f"Bot profile: B")
+    print("\nMikiri installed; the Ensemble adapter will auto-discover these files:")
+    print(f"  CLI: {cli}")
+    print(f"  4-player model: {model_dir / 'riichi-4p-2613.safetensors'}")
+    print(f"  3-player model: {model_dir / 'riichi-3p-2613.safetensors'}")
+    print("  Bot profile: B")
     print("Keep MODEL-LICENSE.txt with the downloaded model files.")
     return 0
 
