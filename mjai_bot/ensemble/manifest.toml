@@ -3,20 +3,25 @@ manifest_version = 1
 [bot]
 name = "ensemble"
 display = "Mortal + Epsilon Prism v2 + Mikiri"
-description = "Mortal controls the action; HUD shows only each model's first suggestion."
+description = "Analysis-only HUD for Mortal, Epsilon-Prism v2, and Mikiri suggestions."
 version = "0.2.0"
 supported_modes = ["4p", "3p"]
 
 [settings.mortal_command]
 type = "string"
-label = "Mortal MJAI command"
+label = "Mortal analysis command"
 default = ""
 help = "Persistent MJAI JSONL adapter command."
 
-# Epsilon-Prism v2 is intentionally offline-only; it has no live command setting.
+[settings.epsilon_command]
+type = "string"
+label = "Epsilon local MJAI bridge command"
+default = ""
+help = "Optional local-only JSONL bridge. The official Reviewer GUI is not itself an MJAI subprocess adapter."
+
 [settings.mikiri_command]
 type = "string"
-label = "Mikiri MJAI command"
+label = "Mikiri analysis command"
 default = "python mikiri_adapter.py"
 help = "Bundled bridge; configure the Mikiri CLI and matching model file below."
 
