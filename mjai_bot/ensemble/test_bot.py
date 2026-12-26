@@ -48,8 +48,16 @@ class EnsembleBotTests(unittest.TestCase):
     def test_epsilon_command_can_be_configured_for_local_analysis(self):
         previous = MODULE.CONFIG
         try:
-            MODULE.CONFIG = {"epsilon_command": "epsilon-local-bridge"}
+            MODULE.CONFIG = {"epsilon_local_selfplay": True, "epsilon_command": "epsilon-local-bridge"}
             self.assertEqual(MODULE.command_for("Epsilon-Prism v2", 4), "epsilon-local-bridge")
+        finally:
+            MODULE.CONFIG = previous
+
+    def test_epsilon_is_disabled_without_local_selfplay_opt_in(self):
+        previous = MODULE.CONFIG
+        try:
+            MODULE.CONFIG = {"epsilon_command": "epsilon-local-bridge"}
+            self.assertEqual(MODULE.command_for("Epsilon-Prism v2", 4), "")
         finally:
             MODULE.CONFIG = previous
 
@@ -61,7 +69,7 @@ class EnsembleBotTests(unittest.TestCase):
         previous_dir = MODULE.BOT_DIR
         try:
             with TemporaryDirectory() as temp:
-                MODULE.CONFIG = {}
+                MODULE.CONFIG = {"epsilon_local_selfplay": True}
                 MODULE.BOT_DIR = Path(temp)
                 runtime = Path(temp) / "models" / "epsilon" / "runtime"
                 runtime.mkdir(parents=True)
