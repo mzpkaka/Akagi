@@ -87,7 +87,7 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
         try:
             if proc.stdin is None or proc.stdout is None:
                 raise RuntimeError("backend pipes are unavailable")
-            proc.stdin.write(json.dumps(events, separators=(",", ":")) + "\\n")
+            proc.stdin.write(json.dumps(events, separators=(",", ":")) + "\n")
             proc.stdin.flush()
             read = POOL.submit(proc.stdout.readline)
             line = read.result(timeout=4.0)
