@@ -20,7 +20,7 @@ The installer:
 
 **Epsilon install requirements:** Java 21 JDK (including `javac` and `jar`), Python 3.12, and internet access. No Maven installation or private package-registry credentials are required. The official jars include the Java inference engine; DJL may download the native CPU PyTorch runtime on first use (roughly 239 MB compressed and substantially more disk space after extraction). The bridge loads its model asynchronously so it does not block Akagi's per-reaction timeout; the first few HUD updates may therefore show Epsilon as unavailable while the model and native runtime are loading.
 
-Supported installer platforms are Windows x64 and Linux x64. Mortal's published libriichi wheels require Python 3.12. Keep the Mikiri `MODEL-LICENSE.txt` beside its model files.
+Mortal and Mikiri support Windows x64 and Linux x64. The Epsilon release jars currently have a verified Windows x64 PyTorch JNI runtime only, so the Epsilon installer is restricted to Windows x64. Mortal's published libriichi wheels require Python 3.12. Keep the Mikiri `MODEL-LICENSE.txt` beside its model files.
 
 You can install Epsilon separately with `python install_epsilon.py` if Mortal and Mikiri are already installed. Epsilon model paths are auto-discovered after installation; optional settings can override them. In Akagi's bot settings, explicitly enable **Enable Epsilon for local self-play analysis** to start the bridge. It defaults to off and should remain off for online games.
 
