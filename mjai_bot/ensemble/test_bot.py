@@ -23,6 +23,17 @@ class EnsembleBotTests(unittest.TestCase):
             {"type": "dahai", "pai": "5m"},
         )
 
+    def test_non_epsilon_unavailable_note_is_not_overwritten_by_epsilon_setting(self):
+        previous = MODULE.CONFIG
+        try:
+            MODULE.CONFIG = {"epsilon_local_selfplay": True}
+            self.assertEqual(
+                MODULE.hud_row("Mortal", None)["note"],
+                "Backend not configured or no response",
+            )
+        finally:
+            MODULE.CONFIG = previous
+
     def test_none_response_is_not_misreported_as_a_pass(self):
         row = MODULE.hud_row("Epsilon-Prism v2", {"type": "none"})
         self.assertEqual(row["value"], "—")
