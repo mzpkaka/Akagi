@@ -18,7 +18,7 @@ The installer:
 - Downloads the Mikiri v2613 x64 runtime and 3P/4P weights.
 - Downloads the official Epsilon-Prism 4P/3P release jars and snapshots, verifies their SHA-256 checksums, and compiles the two small Akagi MJAI bridge classes against the matching release APIs.
 
-**Epsilon install requirements:** Java 21 JDK (including `javac` and `jar`), Python 3.12, and internet access. No Maven installation or private package-registry credentials are required. The official release jars include the CPU inference runtime. The bridge loads its model asynchronously so it does not block Akagi's per-reaction timeout; the first few HUD updates may therefore show Epsilon as unavailable while the model is loading.
+**Epsilon install requirements:** Java 21 JDK (including `javac` and `jar`), Python 3.12, and internet access. No Maven installation or private package-registry credentials are required. The official jars include the Java inference engine; DJL may download the native CPU PyTorch runtime on first use (roughly 239 MB compressed and substantially more disk space after extraction). The bridge loads its model asynchronously so it does not block Akagi's per-reaction timeout; the first few HUD updates may therefore show Epsilon as unavailable while the model and native runtime are loading.
 
 Supported installer platforms are Windows x64 and Linux x64. Mortal's published libriichi wheels require Python 3.12. Keep the Mikiri `MODEL-LICENSE.txt` beside its model files.
 
