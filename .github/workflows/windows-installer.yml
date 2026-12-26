@@ -134,7 +134,17 @@ jobs:
           if (-not $env:MAKENSIS_PATH -or -not (Test-Path $env:MAKENSIS_PATH)) {
             throw "NSIS compiler path is missing or invalid: $env:MAKENSIS_PATH"
           }
-          & $env:MAKENSIS_PATH /V3 scripts/akagi-windows-installer.nsi
+          Set-Location $env:GITHUB_WORKSPACE
+          $stage = Join-Path $env:GITHUB_WORKSPACE "dist/installer-stage"
+          $stageFiles = Get-ChildItem -LiteralPath $stage -Force -ErrorAction Stop
+          if (-not (Test-Path (Join-Path $stage "akagi.exe"))) {
+            throw "Installer staging directory is missing akagi.exe: $stage"
+          }
+          Write-Host "NSIS source directory: $stage"
+          Write-Host "Staged top-level entries: $($stageFiles.Count)"
+          # /NOCD keeps relative File/OutFile paths rooted at GITHUB_WORKSPACE
+          # instead of changing the compiler working directory to scripts/.
+          & $env:MAKENSIS_PATH /NOCD /V3 scripts/akagi-windows-installer.nsi
           if ($LASTEXITCODE -ne 0) { throw "NSIS compilation failed." }
           $setup = Get-Item "dist/Akagi-Three-Model-Setup.exe"
           Write-Host "Created $($setup.FullName) ($([math]::Round($setup.Length / 1MB, 1)) MB)"
