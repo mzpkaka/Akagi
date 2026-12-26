@@ -5,7 +5,7 @@ $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $ToolsDir = Join-Path $RepoRoot ".devtools"
 $ProtocDir = Join-Path $ToolsDir "protoc"
 function Test-Command([string]$Name) { return [bool](Get-Command $Name -ErrorAction SilentlyContinue) }
-function Install-WingetPackage([string]$Id, [string]$Name) {
+function Install-Dependency([string]$Id, [string]$Name) {
     Write-Host ([Environment]::NewLine + "==> Installing/checking $Name") -ForegroundColor Cyan
     switch ($Id) {
         "Microsoft.VisualStudio.2022.BuildTools" {
@@ -14,7 +14,7 @@ function Install-WingetPackage([string]$Id, [string]$Name) {
             if (-not (Test-Path (Join-Path $root "VC\Tools\MSVC"))) {
                 $bootstrapper = Join-Path $env:TEMP "vs_BuildTools.exe"
                 Invoke-WebRequest -UseBasicParsing -Uri "https://aka.ms/vs/17/release/vs_BuildTools.exe" -OutFile $bootstrapper
-                $p = Start-Process $bootstrapper -ArgumentList @("--quiet","--wait","--norestart","--installPath",$root,"--add","Microsoft.VisualStudio.Workload.VCTools","--includeRecommended") -Wait -PassThru
+                $p = Start-Process $bootstrapper -ArgumentList @("--quiet","--wait","--norestart","--installPath",("`"" + $root + "`""),"--add","Microsoft.VisualStudio.Workload.VCTools","--includeRecommended") -Wait -PassThru
                 Remove-Item $bootstrapper -Force -ErrorAction SilentlyContinue
                 if ($p.ExitCode -notin @(0,3010)) { throw "Visual Studio Build Tools install failed: $($p.ExitCode)" }
             }
@@ -75,7 +75,7 @@ function Install-WingetPackage([string]$Id, [string]$Name) {
 }
 Write-Host "Akagi Windows development environment setup" -ForegroundColor Green
 Write-Host "Repository: $RepoRoot"
-Install-WingetPackage "Microsoft.VisualStudio.2022.BuildTools" "Visual Studio 2022 Build Tools"
+Install-Dependency "Microsoft.VisualStudio.2022.BuildTools" "Visual Studio 2022 Build Tools"
 $vsBase = [Environment]::GetFolderPath("ProgramFilesX86")
 $vsInstaller = Join-Path $vsBase "Microsoft Visual Studio\Installer\vs_installer.exe"
 $vsRoot = Join-Path $vsBase "Microsoft Visual Studio\2022\BuildTools"
@@ -84,11 +84,11 @@ if ((Test-Path $vsInstaller) -and -not (Test-Path (Join-Path $vsRoot "VC\Tools\M
     & $vsInstaller modify --installPath $vsRoot --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --quiet --wait --norestart
     if ($LASTEXITCODE -ne 0) { throw "Visual C++ Build Tools workload installation failed." }
 }
-Install-WingetPackage "Git.Git" "Git"
-Install-WingetPackage "Rustlang.Rustup" "Rustup (Rust stable)"
-Install-WingetPackage "OpenJS.NodeJS.LTS" "Node.js LTS"
-Install-WingetPackage "Python.Python.3.12" "Python 3.12"
-Install-WingetPackage "EclipseAdoptium.Temurin.21.JDK" "Java 21 JDK"
+Install-Dependency "Git.Git" "Git"
+Install-Dependency "Rustlang.Rustup" "Rustup (Rust stable)"
+Install-Dependency "OpenJS.NodeJS.LTS" "Node.js LTS"
+Install-Dependency "Python.Python.3.12" "Python 3.12"
+Install-Dependency "EclipseAdoptium.Temurin.21.JDK" "Java 21 JDK"
 $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User") + ";" + (Join-Path $env:USERPROFILE ".cargo\bin")
 $gitBash = Join-Path $env:ProgramFiles "Git\bin\bash.exe"
 if (-not (Test-Path $gitBash)) { throw "Git Bash was not found after Git installation." }
