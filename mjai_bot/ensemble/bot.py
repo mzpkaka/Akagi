@@ -114,6 +114,38 @@ def _readline_with_timeout(stream, timeout: float = 4.0) -> str:
     return str(value)
 
 
+def _read_json_reply_with_timeout(stream, timeout: float = 4.0) -> dict:
+    """Skip non-protocol log lines and return the next JSON object."""
+    result: queue.Queue[tuple[bool, object]] = queue.Queue(maxsize=1)
+
+    def read() -> None:
+        try:
+            while True:
+                line = stream.readline()
+                if not line:
+                    raise EOFError("backend closed stdout")
+                try:
+                    value = json.loads(line)
+                except json.JSONDecodeError:
+                    # Some upstream Epsilon release jars log to the original stdout
+                    # stream even after System.setOut(System.err).
+                    continue
+                if isinstance(value, dict):
+                    result.put((True, value))
+                    return
+        except BaseException as exc:
+            result.put((False, exc))
+
+    threading.Thread(target=read, name="ensemble-json-reader", daemon=True).start()
+    try:
+        ok, value = result.get(timeout=timeout)
+    except queue.Empty as exc:
+        raise TimeoutError("backend response timed out") from exc
+    if not ok:
+        raise value  # type: ignore[misc]
+    return value  # type: ignore[return-value]
+
+
 def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
     with LOCKS[name]:
         command = command_for(name, players)
@@ -152,13 +184,7 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
                 raise RuntimeError("backend pipes are unavailable")
             proc.stdin.write(json.dumps(events, separators=(",", ":")) + "\n")
             proc.stdin.flush()
-            line = _readline_with_timeout(proc.stdout, timeout=4.0)
-            if not line:
-                raise RuntimeError("backend closed stdout")
-            response = json.loads(line)
-            if not isinstance(response, dict):
-                raise ValueError("backend response must be an object")
-            return response
+            return _read_json_reply_with_timeout(proc.stdout, timeout=4.0)
         except Exception as exc:
             print(f"[ensemble] {name}: {exc}", file=sys.stderr)
             stop_backend(name)
