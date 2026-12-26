@@ -99,6 +99,7 @@ def check_mode(mode: str) -> None:
         stderr=None,
         text=True,
         encoding="utf-8",
+        errors="replace",
         bufsize=1,
     )
     lines = start_stdout_reader(process)
