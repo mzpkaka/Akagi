@@ -75,7 +75,25 @@ function Install-Dependency([string]$Id, [string]$Name) {
         }
         "EclipseAdoptium.Temurin.21.JDK" {
             $hasJava21 = $false
-            if (Test-Command "java") { $v = (& java -version 2>&1 | Out-String); $hasJava21 = ($v -match 'version "21') }
+            if (Test-Command "java") {
+                # java -version writes to stderr. Capture it through ProcessStartInfo
+                # so PowerShell does not promote the native stderr stream to a
+                # terminating NativeCommandError under ErrorActionPreference=Stop.
+                $javaInfo = New-Object System.Diagnostics.ProcessStartInfo
+                $javaInfo.FileName = (Get-Command java -ErrorAction Stop).Source
+                $javaInfo.Arguments = "-version"
+                $javaInfo.UseShellExecute = $false
+                $javaInfo.RedirectStandardError = $true
+                $javaInfo.RedirectStandardOutput = $true
+                $javaInfo.CreateNoWindow = $true
+                $javaProcess = New-Object System.Diagnostics.Process
+                $javaProcess.StartInfo = $javaInfo
+                [void]$javaProcess.Start()
+                $javaVersionText = $javaProcess.StandardError.ReadToEnd() + $javaProcess.StandardOutput.ReadToEnd()
+                $javaProcess.WaitForExit()
+                $hasJava21 = ($javaProcess.ExitCode -eq 0 -and $javaVersionText -match 'version "21')
+                $javaProcess.Dispose()
+            }
             if (-not $hasJava21) {
                 $msi = Join-Path $env:TEMP "temurin-jdk-21-x64.msi"
                 Invoke-WebRequest -UseBasicParsing -Uri "https://api.adoptium.net/v3/installer/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk" -OutFile $msi
