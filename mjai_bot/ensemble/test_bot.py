@@ -53,6 +53,14 @@ class EnsembleBotTests(unittest.TestCase):
         self.assertEqual(row["note"], "Discard 5p")
         self.assertEqual(row["pais"], ["5p"])
 
+    def test_unavailable_models_are_not_merged_as_identical_actions(self):
+        rows = [
+            MODULE.hud_row("Mortal", None),
+            MODULE.hud_row("Epsilon-Prism v2", {"type": "none"}),
+        ]
+        merged = MODULE.merge_hud_rows(rows)
+        self.assertEqual([row["label"] for row in merged], ["Mortal", "Epsilon-Prism v2"])
+
     def test_identical_top_one_actions_are_merged(self):
         rows = [
             {"label": "Mortal", "type": "dahai", "pais": ["5m"], "note": "Discard 5m", "value": "91%"},
