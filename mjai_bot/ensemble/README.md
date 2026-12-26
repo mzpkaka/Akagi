@@ -62,3 +62,39 @@ Akagi's live legal-action state; simply feeding event lines to the Epsilon
 CLI would be incorrect. Until that bridge is implemented and tested, leave
 `epsilon_command` blank. The ensemble reports it as unavailable rather than
 fabricating a suggestion.
+
+## Mortal backend installer
+
+The official Akagi Mortal release has separate 4-player and 3-player
+archives. Install both into separate folders so each keeps its matching
+`libriichi` binary and weights:
+
+```sh
+python install_mortal.py
+```
+
+This requires Python 3.12 and `uv`. It verifies the official release archive
+SHA-256 digests and runs `uv sync` in each backend folder. Copy the printed
+commands into the Ensemble settings for Mortal 4-player and Mortal 3-player.
+The mode-specific command is selected from the player count in
+`start_game.names` or `start_kyoku.scores/tehais`. Mortal is still the only
+backend whose reaction controls the actual move.
+
+## HUD and test contract
+
+The ensemble deliberately reads only `meta.show.items[0]` from each backend
+and emits one row per model. The tests in this folder cover top-1 selection,
+mode detection, and Mikiri analysis-response conversion. Run them with:
+
+```sh
+python -m unittest discover -s . -p 'test_*.py'
+```
+
+## Epsilon-Prism v2 usage restriction
+
+The upstream Prism v760 (4P) and u3-v413 (3P) release notes explicitly ask
+users not to use the weights for real-time assistance or automated play in
+online games or tournaments that prohibit AI help. Do not configure an
+Epsilon live backend for those contexts. An offline replay-analysis adapter
+is a separate task; the current Ensemble leaves Epsilon unavailable until
+that safe workflow is selected and implemented.
