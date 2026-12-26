@@ -30,14 +30,35 @@ PROCESSES: dict[str, subprocess.Popen[str] | None] = {name: None for name in NAM
 PROCESS_COMMANDS: dict[str, str | None] = {name: None for name in NAMES}
 
 
+BOT_DIR = Path(__file__).resolve().parent
+BACKEND_DIR = BOT_DIR / "backends"
+MIKIRI_DIR = BOT_DIR / "models" / "mikiri"
+
+
+def _default_mortal_command(players: int) -> str:
+    folder = BACKEND_DIR / f"mortal-{'3p' if players == 3 else '4p'}"
+    python = folder / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    script = folder / "bot.py"
+    if python.is_file() and script.is_file():
+        return subprocess.list2cmdline([str(python), str(script)])
+    return ""
+
+
 def command_for(name: str, players: int) -> str:
-    # Epsilon-Prism's upstream release explicitly forbids live AI assistance
-    # in online human matches; keep it out of the real-time MJAI pipeline.
+    # Epsilon-Prism is not run against live online matches. It remains reserved
+    # for a separately implemented offline replay workflow.
     if name == "Epsilon-Prism v2":
         return ""
     base = COMMAND_KEYS[name]
     suffix = "3p" if players == 3 else "4p"
-    return str(CONFIG.get(f"{base}_{suffix}") or CONFIG.get(base, "")).strip()
+    configured = str(CONFIG.get(f"{base}_{suffix}") or CONFIG.get(base, "")).strip()
+    if configured:
+        return configured
+    if name == "Mortal":
+        return _default_mortal_command(players)
+    if name == "Mikiri":
+        return f'"{sys.executable}" "{BOT_DIR / "mikiri_adapter.py"}"'
+    return ""
 
 
 def stop_backend(name: str) -> None:
