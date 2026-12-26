@@ -198,5 +198,47 @@ class EnsembleBotTests(unittest.TestCase):
             MODULE.BACKEND_DIR = previous_backends
 
 
+    def test_mortal_backend_receives_persistent_mjai_jsonl_and_returns_top_one(self):
+        import json
+        import shlex
+        import sys
+        from tempfile import TemporaryDirectory
+
+        previous_config = MODULE.CONFIG
+        try:
+            with TemporaryDirectory() as temp:
+                root = Path(temp)
+                received = root / "received.jsonl"
+                backend = root / "fake_mortal.py"
+                backend.write_text(
+                    "import json, sys\\n"
+                    f"received = {str(received)!r}\\n"
+                    "for line in sys.stdin:\\n"
+                    "    events = json.loads(line)\\n"
+                    "    with open(received, 'a', encoding='utf-8') as stream:\\n"
+                    "        stream.write(json.dumps(events) + '\\\\n')\\n"
+                    "    print(json.dumps({'type': 'dahai', 'pai': '5m', "
+                    "'meta': {'show': {'items': [{'label': 'Discard 5m', "
+                    "'value': '91.0%', 'type': 'dahai', 'pais': ['5m']}]}}}), "
+                    "flush=True)\\n",
+                    encoding="utf-8",
+                )
+                MODULE.CONFIG = {"mortal_command": shlex.join([sys.executable, str(backend)])}
+                first_events = [{"type": "start_game", "id": 0, "num_players": 4}]
+                second_events = [{"type": "tsumo", "actor": 0, "pai": "6m"}]
+                try:
+                    first = MODULE.ask_backend("Mortal", first_events, 4)
+                    second = MODULE.ask_backend("Mortal", second_events, 4)
+                    self.assertEqual(first["meta"]["show"]["items"][0]["value"], "91.0%")
+                    self.assertEqual(second["type"], "dahai")
+                    lines = received.read_text(encoding="utf-8").splitlines()
+                    self.assertEqual([json.loads(line) for line in lines], [first_events, second_events])
+                finally:
+                    with MODULE.LOCKS["Mortal"]:
+                        MODULE.stop_backend("Mortal")
+        finally:
+            MODULE.CONFIG = previous_config
+
+
 if __name__ == "__main__":
     unittest.main()
