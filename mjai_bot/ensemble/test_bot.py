@@ -170,5 +170,33 @@ class EnsembleBotTests(unittest.TestCase):
             MODULE.CONFIG = previous
 
 
+    def test_mortal_default_command_discovers_installed_mode_specific_backend(self):
+        from tempfile import TemporaryDirectory
+
+        previous_config = MODULE.CONFIG
+        previous_dir = MODULE.BOT_DIR
+        previous_backends = MODULE.BACKEND_DIR
+        try:
+            with TemporaryDirectory() as temp:
+                root = Path(temp)
+                MODULE.CONFIG = {}
+                MODULE.BOT_DIR = root
+                MODULE.BACKEND_DIR = root / "backends"
+                for mode in ("3p", "4p"):
+                    folder = MODULE.BACKEND_DIR / f"mortal-{mode}"
+                    python_dir = folder / ".venv" / ("Scripts" if MODULE.os.name == "nt" else "bin")
+                    python_dir.mkdir(parents=True)
+                    executable = python_dir / ("python.exe" if MODULE.os.name == "nt" else "python")
+                    executable.touch()
+                    (folder / "bot.py").touch()
+                    command = MODULE.command_for("Mortal", 3 if mode == "3p" else 4)
+                    self.assertIn(str(executable), command)
+                    self.assertIn(str(folder / "bot.py"), command)
+        finally:
+            MODULE.CONFIG = previous_config
+            MODULE.BOT_DIR = previous_dir
+            MODULE.BACKEND_DIR = previous_backends
+
+
 if __name__ == "__main__":
     unittest.main()
