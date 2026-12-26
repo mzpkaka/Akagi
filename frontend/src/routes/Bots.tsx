@@ -150,8 +150,8 @@ export function Bots() {
     try {
       await withInstallBlock(() => invoke('sync_bot_deps', { name, force: false }))
       await refresh()
-    } catch {
-      /* backend emits a `bot-sync-<name>` error toast */
+    } catch (e) {
+      toast.error(t('bots.install_env_failed'), { description: String(e) })
     } finally {
       setInstallingEnv(null)
     }
