@@ -16,5 +16,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Check Python installer syntax
+        run: python -m py_compile mjai_bot/ensemble/install_all.py mjai_bot/ensemble/install_epsilon.py mjai_bot/ensemble/install_mortal.py mjai_bot/ensemble/install_mikiri.py
       - name: Run ensemble adapter unit tests
         run: python -m unittest discover -s mjai_bot/ensemble -p 'test_*.py' -v
