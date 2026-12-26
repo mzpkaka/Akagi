@@ -1,0 +1,10 @@
+[project]
+name = "akagi-three-model-ensemble"
+version = "0.2.0"
+description = "Three-model MJAI ensemble host for Akagi"
+requires-python = ">=3.12"
+license = { text = "AGPL-3.0-or-later" }
+dependencies = []
+
+[tool.uv]
+package = false
