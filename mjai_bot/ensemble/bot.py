@@ -171,7 +171,8 @@ def hud_row(name: str, response: dict | None) -> dict:
             "label": name,
             "value": "Unavailable",
             "note": (
-                "Enable local self-play analysis and install the bridge"
+                "Bridge unavailable; run install_epsilon.py" if CONFIG.get("epsilon_local_selfplay", False)
+                else "Enable local self-play analysis in bot settings"
                 if name == "Epsilon-Prism v2"
                 else "Backend not configured or no response"
             ),
@@ -186,6 +187,12 @@ def hud_row(name: str, response: dict | None) -> dict:
     )
     show = (response.get("meta") or {}).get("show") or {}
     items = show.get("items") or []
+    if kind == "none" and not items:
+        return {
+            "label": name,
+            "value": "—",
+            "note": "No recommendation for this event",
+        }
     first = items[0] if items and isinstance(items[0], dict) else {}
     row = {
         "label": name,
