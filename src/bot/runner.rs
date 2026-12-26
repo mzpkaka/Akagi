@@ -238,23 +238,26 @@ impl BotRunner for SubprocessBot {
 
 fn spawn_stderr_pump(stderr: ChildStderr, bot_name: String, notify_tx: NotifyBus) {
     tokio::spawn(async move {
-        let mut lines = BufReader::new(stderr).lines();
+        let mut reader = BufReader::new(stderr);
+        let mut bytes = Vec::new();
         loop {
-            match lines.next_line().await {
-                Ok(Some(line)) => match parse_notify_line(&line) {
-                    Ok(Some(n)) => {
-                        // Best-effort: a closed bus (no IPC subscribers yet)
-                        // is fine — same fire-and-forget contract as every
-                        // other NotifyBus producer.
-                        let _ = notify_tx.send(n);
+            bytes.clear();
+            match reader.read_until(b'\n', &mut bytes).await {
+                Ok(0) => break,
+                Ok(_) => {
+                    let line = String::from_utf8_lossy(&bytes);
+                    let line = line.trim_end_matches(['\r', '\n']);
+                    match parse_notify_line(line) {
+                        Ok(Some(n)) => {
+                            let _ = notify_tx.send(n);
+                        }
+                        Ok(None) => info!(bot = %bot_name, "{line}"),
+                        Err(e) => warn!(
+                            bot = %bot_name,
+                            "malformed {NOTIFY_PREFIX} line ({e}); raw: {line}"
+                        ),
                     }
-                    Ok(None) => info!(bot = %bot_name, "{line}"),
-                    Err(e) => warn!(
-                        bot = %bot_name,
-                        "malformed {NOTIFY_PREFIX} line ({e}); raw: {line}"
-                    ),
-                },
-                Ok(None) => break,
+                }
                 Err(e) => {
                     warn!(bot = %bot_name, "stderr pump error: {e}");
                     break;
