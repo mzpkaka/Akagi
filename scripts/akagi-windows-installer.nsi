@@ -29,11 +29,11 @@ Section "Install Akagi and three analysis models" SEC_MAIN
   DetailPrint "Installing Mortal, Mikiri, Java 21 and Epsilon 3P/4P runtimes and weights..."
   nsExec::ExecToLog '"$INSTDIR\runtime\python\x86_64-pc-windows-msvc\python.exe" "$INSTDIR\mjai_bot\ensemble\install_all.py"'
   Pop $0
-  \${If} $0 != "0"
+  ${If} $0 != "0"
     MessageBox MB_ICONEXCLAMATION|MB_OK "Akagi was installed, but model installation did not complete (exit code: $0). You can retry from Start Menu > Akagi > Install or repair models."
-  \${Else}
+  ${Else}
     MessageBox MB_ICONINFORMATION|MB_OK "Akagi and the three model runtimes were installed. Start Akagi from the Start Menu. Epsilon is intended for local self-play analysis."
-  \${EndIf}
+  ${EndIf}
 SectionEnd
 
 Section "Uninstall"
