@@ -42,7 +42,7 @@ help = "Optional override. Leave blank to use models/epsilon/models/3p."
 type = "string"
 label = "Epsilon inference device"
 default = "cpu"
-help = "Use cpu or a DJL device such as gpu0. CPU is the safe default."
+help = "Use cpu or gpu:0. CPU is the safe default."
 
 [settings.mikiri_command]
 type = "string"
