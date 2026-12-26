@@ -127,13 +127,15 @@ def build_runtime() -> None:
     wrapper = upstream / ("mvnw.cmd" if os.name == "nt" else "mvnw")
     if not wrapper.is_file():
         raise RuntimeError("Epsilon Maven wrapper is missing from the downloaded source.")
+    if os.name != "nt":
+        wrapper.chmod(wrapper.stat().st_mode | 0o111)
     command = [str(wrapper), "-q", "-pl", "epsilon-reviewer/backend", "-am", "-DskipTests", "package"]
     if os.name == "nt":
         command = ["cmd", "/c", *command]
     print("Building the Epsilon Reviewer runtime (first build can take several minutes)...")
     subprocess.run(command, cwd=upstream, check=True)
 
-    epsilon_jar = upstream / "epsilon-reviewer" / "backend" / "target" / "epsilon-reviewer-1.0-SNAPSHOT.jar"
+    epsilon_jar = upstream / "epsilon-reviewer" / "backend" / "target" / "epsilon-reviewer-all.jar"
     if not epsilon_jar.is_file():
         raise RuntimeError(f"Epsilon build did not produce {epsilon_jar}")
 
