@@ -80,14 +80,22 @@ def check_mode(mode: str) -> None:
     start_round = {
         "type": "start_kyoku",
         "bakaze": "E",
-        "kyoku": 1,
+        "kyoku": 2,
         "honba": 0,
         "kyotaku": 0,
-        "oya": 0,
+        "oya": 1,
         "scores": scores,
         "dora_marker": "9s",
         "tehais": hands,
     }
+    opponent_discards = [
+        event
+        for actor in range(1, players)
+        for event in (
+            {"type": "tsumo", "actor": actor, "pai": "?"},
+            {"type": "dahai", "actor": actor, "pai": ["E", "S", "W"][actor - 1], "tsumogiri": False},
+        )
+    ]
     draw = {"type": "tsumo", "actor": 0, "pai": "6s"}
 
     process = subprocess.Popen(
@@ -108,6 +116,8 @@ def check_mode(mode: str) -> None:
         exchange(process, lines, [start_game])
         while time.monotonic() < deadline:
             exchange(process, lines, [start_round])
+            for public_event in opponent_discards:
+                exchange(process, lines, [public_event])
             reply = exchange(process, lines, [draw])
             items = ((reply.get("meta") or {}).get("show") or {}).get("items") or []
             if items:
