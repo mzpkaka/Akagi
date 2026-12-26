@@ -79,7 +79,7 @@ def main() -> int:
     print(f"  Mikiri runtime/weights: {ROOT / 'models' / 'mikiri'}")
     print("The Ensemble bot auto-discovers these files; no backend command paths are required.")
     print(f"  Epsilon runtime/models: {ROOT / 'models' / 'epsilon'}")
-    print("Epsilon is enabled here only as a local self-play analysis backend; no model action is executed.")
+    print("Epsilon is available only for local self-play analysis; enable its bot setting to use it.")
     return 0
 
 
