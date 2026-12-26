@@ -73,14 +73,14 @@ class EnsembleBotTests(unittest.TestCase):
                 MODULE.BOT_DIR = Path(temp)
                 runtime = Path(temp) / "models" / "epsilon" / "runtime"
                 runtime.mkdir(parents=True)
-                (runtime / "epsilon-akagi-bridge.jar").touch()
-                (runtime / "epsilon-reviewer.jar").touch()
+                (runtime / "epsilon-akagi-bridge-4p.jar").touch()
+                (runtime / "epsilon-prism-4p-all.jar").touch()
                 with patch.object(MODULE.shutil, "which", return_value="java"):
                     argv = MODULE.shlex.split(MODULE.command_for("Epsilon-Prism v2", 4))
                 self.assertEqual(argv[0], "java")
                 self.assertEqual(argv[1], "-cp")
-                self.assertIn("epsilon-akagi-bridge.jar", argv[2])
-                self.assertEqual(argv[3], "com.epsilon.reviewer.AkagiMjaiBridge")
+                self.assertIn("epsilon-akagi-bridge-4p.jar", argv[2])
+                self.assertEqual(argv[3], "com.epsilon.reviewer.AkagiMjaiBridge4p")
         finally:
             MODULE.CONFIG = previous_config
             MODULE.BOT_DIR = previous_dir
