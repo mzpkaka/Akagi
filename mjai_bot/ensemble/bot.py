@@ -175,12 +175,16 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
                 child_env = None
                 child_cwd = None
                 if name == "Mortal":
-                    # The official Mortal package expects its backend folder as
-                    # the working directory when loading its bundled libriichi
-                    # extension and model assets. The standalone smoke test
-                    # already runs it this way; match that behavior here.
+                    # Match the official smoke test's working directory for
+                    # auto-discovered Mortal installs. Do not override cwd for
+                    # a user-supplied custom command.
                     mode = "3p" if players == 3 else "4p"
-                    child_cwd = str(BACKEND_DIR / f"mortal-{mode}")
+                    mortal_folder = BACKEND_DIR / f"mortal-{mode}"
+                    has_custom_command = bool(
+                        CONFIG.get(f"mortal_command_{mode}") or CONFIG.get("mortal_command")
+                    )
+                    if not has_custom_command and mortal_folder.is_dir():
+                        child_cwd = str(mortal_folder)
                 if name == "Epsilon-Prism v2":
                     child_env = os.environ.copy()
                     config_path = child_env.get("AKAGI_BOT_CONFIG")
