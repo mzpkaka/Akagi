@@ -67,17 +67,27 @@ def hud_row(name, response):
     return row
 
 def main():
+    players = 4
     for line in sys.stdin:
         line = line.strip()
         if not line: continue
         try:
             events = json.loads(line)
             if not isinstance(events, list): raise ValueError("expected event array")
+            for event in events:
+                if event.get("type") == "start_game" and isinstance(event.get("names"), list):
+                    if len(event["names"]) in (3, 4): players = len(event["names"])
+                elif event.get("type") == "start_kyoku":
+                    for field in ("scores", "tehais"):
+                        value = event.get(field)
+                        if isinstance(value, list) and len(value) in (3, 4):
+                            players = len(value)
+                            break
         except Exception as exc:
             print(f"[ensemble] invalid input: {exc}", file=sys.stderr)
             print('{"type":"none"}', flush=True)
             continue
-        futures = {n: POOL.submit(ask_backend, n, events) for n in NAMES}
+        futures = {n: POOL.submit(ask_backend, n, events, players) for n in NAMES}
         replies = {}
         for n, future in futures.items():
             try: replies[n] = future.result(timeout=4.5)
