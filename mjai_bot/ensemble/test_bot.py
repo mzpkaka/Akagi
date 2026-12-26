@@ -25,6 +25,33 @@ class EnsembleBotTests(unittest.TestCase):
         self.assertEqual(row["note"], "Discard 5p")
         self.assertEqual(row["pais"], ["5p"])
 
+    def test_identical_top_one_actions_are_merged(self):
+        rows = [
+            {"label": "Mortal", "type": "dahai", "pais": ["5m"], "note": "Discard 5m", "value": "91%"},
+            {"label": "Epsilon-Prism v2", "type": "dahai", "pais": ["5m"], "note": "打 5m", "value": "88%"},
+            {"label": "Mikiri", "type": "dahai", "pais": ["6m"], "note": "Discard 6m", "value": "7%"},
+        ]
+        merged = MODULE.merge_hud_rows(rows)
+        self.assertEqual(len(merged), 2)
+        self.assertEqual(merged[0]["label"], "Mortal + Epsilon-Prism v2")
+        self.assertEqual(merged[0]["pais"], ["5m"])
+        self.assertEqual(merged[1]["label"], "Mikiri")
+
+    def test_same_tile_but_different_action_type_is_not_merged(self):
+        rows = [
+            {"label": "Mortal", "type": "dahai", "pais": ["5m"], "note": "Discard 5m"},
+            {"label": "Mikiri", "type": "reach_dahai", "pais": ["5m"], "note": "Riichi 5m"},
+        ]
+        self.assertEqual(len(MODULE.merge_hud_rows(rows)), 2)
+
+    def test_epsilon_is_not_started_for_live_online_matches(self):
+        previous = MODULE.CONFIG
+        try:
+            MODULE.CONFIG = {"epsilon_command": "epsilon-live-adapter"}
+            self.assertEqual(MODULE.command_for("Epsilon-Prism v2", 4), "")
+        finally:
+            MODULE.CONFIG = previous
+
     def test_player_count_detected_from_start_kyoku(self):
         self.assertEqual(MODULE.player_count([
             {"type": "start_kyoku", "scores": [35000, 35000, 35000]}
