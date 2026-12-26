@@ -31,6 +31,22 @@ def to_backend_reply(result):
         reply["meta"] = {"show": {"title": "Mikiri · top 1", "items": [row]}}
     return reply
 
+def read_cli_reply(stream):
+    """Read the next MJAI JSON object, ignoring non-protocol CLI output."""
+    while True:
+        line = stream.readline()
+        if not line:
+            raise RuntimeError("Mikiri CLI exited without a reply")
+        try:
+            value = json.loads(line)
+        except json.JSONDecodeError:
+            print(f"[mikiri-adapter] ignored CLI output: {line.rstrip()}", file=sys.stderr)
+            continue
+        if isinstance(value, dict):
+            return value
+        print("[mikiri-adapter] ignored non-object CLI output", file=sys.stderr)
+
+
 def main():
     try:
         cfg = load_config()
@@ -98,10 +114,7 @@ def main():
             return {"type": "none"}
         proc.stdin.write(json.dumps(event, separators=(",", ":")) + "\n")
         proc.stdin.flush()
-        line = proc.stdout.readline()
-        if not line:
-            raise RuntimeError("Mikiri CLI exited without a reply")
-        return to_backend_reply(json.loads(line))
+        return to_backend_reply(read_cli_reply(proc.stdout))
 
     for line in sys.stdin:
         try:
