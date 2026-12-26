@@ -175,14 +175,11 @@ def install_model(mode: str, spec: dict) -> None:
 def main() -> int:
     if sys.version_info[:2] != (3, 12):
         raise SystemExit("Use Python 3.12 to run the Ensemble installer.")
-    if os.name == "nt":
-        if platform.machine().lower() not in ("amd64", "x86_64"):
-            raise SystemExit("The Epsilon bridge installer currently supports Windows x64.")
-    elif sys.platform == "linux":
-        if platform.machine().lower() not in ("x86_64", "amd64"):
-            raise SystemExit("The Epsilon bridge installer currently supports x86_64 Linux.")
-    else:
-        raise SystemExit("The Epsilon bridge installer currently supports Windows and Linux.")
+    if os.name != "nt" or platform.machine().lower() not in ("amd64", "x86_64"):
+        raise SystemExit(
+            "The official Epsilon release jars currently provide a verified Windows x64 "
+            "PyTorch JNI runtime only. Install Epsilon on Windows x64."
+        )
 
     DEST.mkdir(parents=True, exist_ok=True)
     build_runtime()
