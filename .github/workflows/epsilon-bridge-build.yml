@@ -1,0 +1,26 @@
+name: Epsilon MJAI bridge build
+
+on:
+  push:
+    branches:
+      - feature/three-model-integration
+    paths:
+      - ".github/workflows/epsilon-bridge-build.yml"
+      - "mjai_bot/ensemble/epsilon_bridge/**"
+      - "mjai_bot/ensemble/install_epsilon.py"
+  workflow_dispatch:
+
+jobs:
+  build-bridge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build pinned Epsilon runtime and compile the Akagi bridge
+        run: python mjai_bot/ensemble/install_epsilon.py --build-only
