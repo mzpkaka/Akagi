@@ -52,6 +52,32 @@ if [[ -z "$TARGET" ]]; then
   TARGET="$(rustc -vV | awk '/host:/ { print $2 }')"
 fi
 
+# Download GitHub release assets resiliently. Keep a partial file and resume it
+# after transient connection resets instead of restarting a multi-hundred-MB fetch.
+download_with_retry() {
+  local url="$1"
+  local output="$2"
+  local attempt=1
+  local max_attempts=5
+
+  while (( attempt <= max_attempts )); do
+    echo "download attempt ${attempt}/${max_attempts}: ${url}"
+    if curl --fail --location --show-error \
+      --connect-timeout 30 --max-time 1800 \
+      --retry 3 --retry-all-errors --retry-delay 2 --retry-max-time 600 \
+      --continue-at - --output "${output}" "${url}"; then
+      return 0
+    fi
+
+    echo "download interrupted; preserving partial file for resume" >&2
+    attempt=$((attempt + 1))
+    sleep 3
+  done
+
+  echo "download failed after ${max_attempts} attempts: ${url}" >&2
+  return 1
+}
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="${ROOT}/runtime"
 PY_DIR="${DEST}/python/${TARGET}"
@@ -87,7 +113,8 @@ else
   echo "fetching ${PBS_FILE}"
   TMP_PY="$(mktemp -d)"
   trap 'rm -rf "${TMP_PY}"' EXIT
-  curl -fsSL --retry 3 -o "${TMP_PY}/py.tar.gz" "${PBS_URL}"
+  download_with_retry "${PBS_URL}" "${TMP_PY}/py.tar.gz"
+  gzip -t "${TMP_PY}/py.tar.gz"
   # python-build-standalone tarballs contain a `python/` top-level dir;
   # strip it so contents land directly in <triple>/.
   tar -xzf "${TMP_PY}/py.tar.gz" -C "${PY_DIR}" --strip-components=1
@@ -126,7 +153,7 @@ else
   echo "fetching ${UV_FILE}"
   TMP_UV="$(mktemp -d)"
   trap 'rm -rf "${TMP_UV}"' EXIT
-  curl -fsSL --retry 3 -o "${TMP_UV}/${UV_FILE}" "${UV_URL}"
+  download_with_retry "${UV_URL}" "${TMP_UV}/${UV_FILE}"
   case "${UV_ARCHIVE_EXT}" in
     tar.gz)
       tar -xzf "${TMP_UV}/${UV_FILE}" -C "${TMP_UV}" --strip-components=1
