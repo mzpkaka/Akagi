@@ -45,13 +45,27 @@ class EnsembleBotTests(unittest.TestCase):
         ]
         self.assertEqual(len(MODULE.merge_hud_rows(rows)), 2)
 
-    def test_epsilon_is_not_started_for_live_online_matches(self):
+    def test_epsilon_command_can_be_configured_for_local_analysis(self):
         previous = MODULE.CONFIG
         try:
-            MODULE.CONFIG = {"epsilon_command": "epsilon-live-adapter"}
-            self.assertEqual(MODULE.command_for("Epsilon-Prism v2", 4), "")
+            MODULE.CONFIG = {"epsilon_command": "epsilon-local-bridge"}
+            self.assertEqual(MODULE.command_for("Epsilon-Prism v2", 4), "epsilon-local-bridge")
         finally:
             MODULE.CONFIG = previous
+
+    def test_analysis_reply_never_returns_a_model_action(self):
+        reply = MODULE.analysis_reply({
+            "Mortal": {"type": "dahai", "pai": "5m"},
+            "Epsilon-Prism v2": {"type": "dahai", "pai": "5m"},
+            "Mikiri": {"type": "pon", "pai": "5m"},
+        })
+        self.assertEqual(reply["type"], "none")
+        rows = reply["meta"]["show"]["items"]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["label"], "Mortal + Epsilon-Prism v2")
+        self.assertEqual(rows[1]["label"], "Mikiri")
+        self.assertNotIn("2/3", reply["meta"]["show"]["title"])
+        self.assertNotIn("consensus", reply["meta"]["show"]["title"].lower())
 
     def test_backend_reader_times_out_without_blocking_worker_pool(self):
         release = threading.Event()
