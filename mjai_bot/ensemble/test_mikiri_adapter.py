@@ -11,6 +11,14 @@ SPEC.loader.exec_module(MODULE)
 
 
 class MikiriAdapterTests(unittest.TestCase):
+    def test_cli_reader_skips_non_protocol_stdout_lines(self):
+        import io
+        reply = MODULE.read_cli_reply(io.StringIO(
+            "Mikiri runtime initialized\\n"
+            '{"type":"none"}\\n'
+        ))
+        self.assertEqual(reply, {"type": "none"})
+
     def test_only_first_candidate_is_exposed(self):
         response = MODULE.to_backend_reply({
             "acted": True,
