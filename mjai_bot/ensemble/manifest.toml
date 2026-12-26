@@ -22,5 +22,29 @@ help = "Adapter configured with Epsilon-Prism v2 weights."
 [settings.mikiri_command]
 type = "string"
 label = "Mikiri MJAI command"
+default = "python mikiri_adapter.py"
+help = "Bundled bridge; configure the Mikiri CLI and matching model file below."
+
+[settings.mikiri_cli]
+type = "string"
+label = "Mikiri CLI executable"
 default = ""
-help = "Mikiri MJAI adapter and model package command."
+help = "Path to mikiri-cli (or mikiri-cli.exe)."
+
+[settings.mikiri_model_4p]
+type = "string"
+label = "Mikiri 4-player model"
+default = ""
+help = "Path to the riichi-4p Mikiri model package."
+
+[settings.mikiri_model_3p]
+type = "string"
+label = "Mikiri 3-player model"
+default = ""
+help = "Path to the riichi-3p Mikiri model package."
+
+[settings.mikiri_bot_id]
+type = "string"
+label = "Mikiri bot profile"
+default = "B"
+help = "Bot ID from the Mikiri bot catalog."
