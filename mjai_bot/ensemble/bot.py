@@ -162,6 +162,14 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
                 argv = shlex.split(command)
                 if argv and argv[0].lower() in ("python", "python3"):
                     argv[0] = sys.executable
+                child_env = None
+                child_cwd = None
+                if name == "Epsilon-Prism v2":
+                    child_env = os.environ.copy()
+                    config_path = child_env.get("AKAGI_BOT_CONFIG")
+                    if config_path:
+                        child_env["AKAGI_BOT_CONFIG"] = str(Path(config_path).resolve())
+                    child_cwd = str(BOT_DIR)
                 proc = subprocess.Popen(
                     argv,
                     stdin=subprocess.PIPE,
@@ -170,6 +178,8 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
                     text=True,
                     encoding="utf-8",
                     bufsize=1,
+                    cwd=child_cwd,
+                    env=child_env,
                 )
                 PROCESSES[name] = proc
                 PROCESS_COMMANDS[name] = command
