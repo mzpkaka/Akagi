@@ -57,7 +57,7 @@ def main():
                 if proc is None:
                     # Akagi may send an empty pre-game batch.
                     continue
-                proc.stdin.write(json.dumps(event, separators=(",", ":")) + "\\n")
+                proc.stdin.write(json.dumps(event, separators=(",", ":")) + "\n")
                 proc.stdin.flush()
                 reply_line = proc.stdout.readline()
                 if not reply_line:
