@@ -18,7 +18,7 @@ SetCompressor /SOLID lzma
 
 Section "Install Akagi and three analysis models" SEC_MAIN
   SetOutPath "$INSTDIR"
-  File /r "dist\installer-stage\*"
+  File /r "dist\installer-stage\*.*"
 
   CreateDirectory "$SMPROGRAMS\Akagi"
   CreateShortCut "$SMPROGRAMS\Akagi\Akagi.lnk" "$INSTDIR\akagi.exe" "" "$INSTDIR\akagi.exe" 0 SW_SHOWNORMAL "" "$INSTDIR"
