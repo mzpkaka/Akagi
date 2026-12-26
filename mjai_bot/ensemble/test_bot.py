@@ -12,6 +12,11 @@ SPEC.loader.exec_module(MODULE)
 
 
 class EnsembleBotTests(unittest.TestCase):
+    def test_none_response_is_not_misreported_as_a_pass(self):
+        row = MODULE.hud_row("Epsilon-Prism v2", {"type": "none"})
+        self.assertEqual(row["value"], "—")
+        self.assertEqual(row["note"], "No recommendation for this event")
+
     def test_hud_uses_only_first_backend_item(self):
         row = MODULE.hud_row("Mortal", {
             "type": "dahai",
