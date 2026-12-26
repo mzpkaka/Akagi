@@ -1,4 +1,4 @@
-"""Translate Akagi's batched MJAI JSONL protocol to Mikiri's event-per-line CLI."""
+"""Translate Akagi batched MJAI into Mikiri's live analysis CLI."""
 from __future__ import annotations
 import json, os, subprocess, sys
 from pathlib import Path
@@ -6,6 +6,30 @@ from pathlib import Path
 def load_config():
     p = os.environ.get("AKAGI_BOT_CONFIG")
     return json.loads(Path(p).read_text(encoding="utf-8")) if p else {}
+
+def to_backend_reply(result):
+    # --analyze returns SessionStepResult, preserving the chosen MJAI reply
+    # and the model's ranked candidate list. Keep only the first candidate.
+    if not result.get("acted") or not result.get("reply"):
+        return {"type": "none"}
+    reply = dict(result["reply"])
+    candidates = result.get("top_k") or []
+    if candidates:
+        first = candidates[0]
+        prob = first.get("prob")
+        value = f"{float(prob) * 100:.1f}%" if prob is not None else "Top 1"
+        mjai = first.get("mjai") or {}
+        row = {
+            "label": "Mikiri",
+            "value": value,
+            "note": first.get("label") or "First candidate",
+            "type": mjai.get("type") or reply.get("type", "none"),
+        }
+        pai = mjai.get("pai") or mjai.get("pai")
+        if pai:
+            row["pais"] = [pai]
+        reply["meta"] = {"show": {"title": "Mikiri · top 1", "items": [row]}}
+    return reply
 
 def main():
     try:
@@ -29,8 +53,10 @@ def main():
         if proc is not None and proc.poll() is None:
             try:
                 proc.terminate()
+                proc.wait(timeout=1)
             except Exception:
-                pass
+                try: proc.kill()
+                except Exception: pass
         proc = None
         current_seat = None
         current_model = None
@@ -44,7 +70,8 @@ def main():
             return
         stop()
         proc = subprocess.Popen(
-            [cli, "--model", model, "--seat", str(seat), "--bot", bot_id],
+            [cli, "--model", model, "--seat", str(seat), "--bot", bot_id,
+             "--analyze", "--top-k", "1"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=None,
             text=True, encoding="utf-8", bufsize=1,
         )
@@ -55,10 +82,10 @@ def main():
             return {"type": "none"}
         proc.stdin.write(json.dumps(event, separators=(",", ":")) + "\n")
         proc.stdin.flush()
-        reply_line = proc.stdout.readline()
-        if not reply_line:
+        line = proc.stdout.readline()
+        if not line:
             raise RuntimeError("Mikiri CLI exited without a reply")
-        return json.loads(reply_line)
+        return to_backend_reply(json.loads(line))
 
     for line in sys.stdin:
         try:
@@ -80,7 +107,7 @@ def main():
                     tehais = event.get("tehais")
                     players = pending_players or (len(scores) if isinstance(scores, list) else None) or (len(tehais) if isinstance(tehais, list) else 4)
                     start(pending_seat, players)
-                    start_reply = send_event(pending_start)
+                    send_event(pending_start)
                     pending_start = None
                 if proc is None:
                     continue
