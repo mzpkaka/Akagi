@@ -1,5 +1,6 @@
 """Unit tests for the ensemble's one-row-per-model HUD contract."""
 import importlib.util
+import io
 import threading
 from pathlib import Path
 import unittest
@@ -12,6 +13,16 @@ SPEC.loader.exec_module(MODULE)
 
 
 class EnsembleBotTests(unittest.TestCase):
+    def test_json_reader_skips_upstream_log_lines(self):
+        stream = io.StringIO(
+            "14:40:27.804 [main] INFO  epsilon - Round start\\n"
+            '{"type":"dahai","pai":"5m"}\\n'
+        )
+        self.assertEqual(
+            MODULE._read_json_reply_with_timeout(stream, timeout=1),
+            {"type": "dahai", "pai": "5m"},
+        )
+
     def test_none_response_is_not_misreported_as_a_pass(self):
         row = MODULE.hud_row("Epsilon-Prism v2", {"type": "none"})
         self.assertEqual(row["value"], "—")
