@@ -45,7 +45,18 @@ function Install-Dependency([string]$Id, [string]$Name) {
         }
         "Python.Python.3.12" {
             $hasPython = $false
-            if (Test-Command "py") { & py -3.12 --version *> $null; $hasPython = ($LASTEXITCODE -eq 0) }
+            if (Test-Command "py") {
+                # Python Launcher writes a diagnostic to stderr when 3.12 is absent.
+                # With ErrorActionPreference=Stop, PowerShell can treat that as a
+                # terminating error instead of allowing the installer fallback below.
+                try {
+                    $pythonVersion = (& py -3.12 --version 2>&1 | Out-String)
+                    $hasPython = ($LASTEXITCODE -eq 0 -and $pythonVersion -match "Python 3\.12")
+                }
+                catch {
+                    $hasPython = $false
+                }
+            }
             if (-not $hasPython) {
                 $page = Invoke-WebRequest -UseBasicParsing -Uri "https://www.python.org/ftp/python/3.12/"
                 $versions = [regex]::Matches($page.Content, "href=`"(3\.12\.\d+/)`"") | ForEach-Object { $_.Groups[1].Value.TrimEnd("/") }
