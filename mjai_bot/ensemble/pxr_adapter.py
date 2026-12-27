@@ -46,6 +46,23 @@ def format_suggestion(action: dict) -> dict:
     }
 
 
+def act_with_events(player, obs, events: list[dict]) -> dict:
+    """Run PxR with an explicit event window; seed its first decision with full history."""
+    event_lines = [
+        json.dumps(event, ensure_ascii=False, separators=(",", ":"))
+        for event in events
+    ]
+    action = player._act([(0, obs.player_id, obs, event_lines)])[0]
+    result = action.to_mjai()
+    result = dict(json.loads(result) if isinstance(result, str) else result)
+    result.setdefault("actor", obs.player_id)
+    if result.get("type") == "dahai":
+        result["tsumogiri"] = (
+            obs.drawn_tile is not None and action.tile == obs.drawn_tile
+        )
+    return result
+
+
 def main() -> None:
     try:
         cfg = load_config()
@@ -57,6 +74,7 @@ def main() -> None:
     env = None
     seat = None
     player_count = 4
+    seeded_history = False
     device = str(cfg.get("pxr_device") or "auto").strip().lower()
     if device == "auto":
         device = None
@@ -78,6 +96,7 @@ def main() -> None:
                     player_count = len(names) if isinstance(names, list) and names else 4
                     seat = int(event.get("id", 0))
                     env = None
+                    seeded_history = False
                     if player_count != 4:
                         continue
                     if player is None:
@@ -92,12 +111,16 @@ def main() -> None:
                         game_mode="4p-red-half",
                         rule=GameRule.default_tenhou(),
                     )
+                    # Akagi emits an integer seat id; riichienv expects a string here.
+                    event = dict(event)
+                    event["id"] = str(event.get("id", 0))
                     obs = env.observe_event(event, seat)
                 elif kind == "end_game":
                     if env is not None and seat is not None:
                         env.observe_event(event, seat)
                     env = None
                     seat = None
+                    seeded_history = False
                     continue
                 elif env is not None and seat is not None and player_count == 4:
                     obs = env.observe_event(event, seat)
@@ -105,7 +128,9 @@ def main() -> None:
                     continue
 
                 if obs is not None:
-                    suggestion = player.act_mjai(obs)
+                    history = env.mjai_log if not seeded_history else obs.new_events()
+                    suggestion = act_with_events(player, obs, history)
+                    seeded_history = True
                     answer = format_suggestion(suggestion)
 
             print(json.dumps(answer, ensure_ascii=False, separators=(",", ":")), flush=True)
@@ -118,6 +143,7 @@ def main() -> None:
             traceback.print_exc(file=sys.stderr)
             env = None
             seat = None
+            seeded_history = False
             print('{"type":"none"}', flush=True)
 
 
