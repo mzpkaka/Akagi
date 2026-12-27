@@ -51,6 +51,7 @@ def _default_pxr_command() -> str:
     candidates = [
         Path.home() / ".conda" / "envs" / "pxr-mahjong" / executable,
         Path.home() / "miniconda3" / "envs" / "pxr-mahjong" / executable,
+        BOT_DIR / "models" / "pxr" / "runtime" / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python"),
         Path("C:/ProgramData/miniconda3/envs/pxr-mahjong/python.exe"),
     ]
     configured = str(CONFIG.get("pxr_python") or "").strip()
