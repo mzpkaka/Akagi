@@ -47,7 +47,7 @@ def format_suggestion(action: dict) -> dict:
 
 
 def act_with_events(player, obs, events: list[dict]) -> dict:
-    """Run PxR with an explicit event window; seed its first decision with full history."""
+    """Run PxR with the observation events since this seat last acted."""
     # The Rust Seats binding expects raw MJAI JSON lines (each line must
     # decode to an Event object). Some RiichiEnv history paths yield a
     # JSON-encoded string instead, so unwrap exactly that extra layer.
@@ -88,7 +88,8 @@ def main() -> None:
     env = None
     seat = None
     player_count = 4
-    seeded_history = False
+    pending_events = []
+    last_log_len = 0
     device = str(cfg.get("pxr_device") or "auto").strip().lower()
     if device == "auto":
         device = None
@@ -110,7 +111,6 @@ def main() -> None:
                     player_count = len(names) if isinstance(names, list) and names else 4
                     seat = int(event.get("id", 0))
                     env = None
-                    seeded_history = False
                     if player_count != 4:
                         continue
                     if player is None:
@@ -125,6 +125,8 @@ def main() -> None:
                         game_mode="4p-red-half",
                         rule=GameRule.default_tenhou(),
                     )
+                    pending_events.clear()
+                    last_log_len = 0
                     # Akagi emits an integer seat id; riichienv expects a string here.
                     event = dict(event)
                     event["id"] = str(event.get("id", 0))
@@ -134,17 +136,26 @@ def main() -> None:
                         env.observe_event(event, seat)
                     env = None
                     seat = None
-                    seeded_history = False
+                    pending_events.clear()
+                    last_log_len = 0
                     continue
                 elif env is not None and seat is not None and player_count == 4:
                     obs = env.observe_event(event, seat)
                 else:
                     continue
 
+                if env is not None:
+                    current_log = env.mjai_log
+                    if len(current_log) < last_log_len:
+                        pending_events.clear()
+                        last_log_len = 0
+                    pending_events.extend(event for event in current_log[last_log_len:] if event.get("type") != "start_game")
+                    last_log_len = len(current_log)
+
                 if obs is not None:
-                    history = env.mjai_log if not seeded_history else obs.new_events()
+                    history = list(pending_events)
                     suggestion = act_with_events(player, obs, history)
-                    seeded_history = True
+                    pending_events.clear()
                     answer = format_suggestion(suggestion)
 
             print(json.dumps(answer, ensure_ascii=False, separators=(",", ":")), flush=True)
@@ -157,7 +168,8 @@ def main() -> None:
             traceback.print_exc(file=sys.stderr)
             env = None
             seat = None
-            seeded_history = False
+            pending_events.clear()
+            last_log_len = 0
             print('{"type":"none"}', flush=True)
 
 
