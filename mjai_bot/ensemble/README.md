@@ -16,7 +16,8 @@ The installer:
 - Installs `uv` in an isolated installer environment if needed.
 - Downloads Mortal 3P/4P and prepares its isolated Python environments.
 - Downloads the Mikiri v2613 x64 runtime and 3P/4P weights.
-- Downloads the official Epsilon-Prism 4P/3P release jars and snapshots, verifies their SHA-256 checksums, and compiles the two small Akagi MJAI bridge classes against the matching release APIs.\n- Installs PxR into the existing `pxr-mahjong` Conda environment when found, or creates a separate Python 3.12+ environment under `models/pxr/runtime/.venv`. PxR's PyTorch dependencies are kept separate from the Akagi host and Prism runtime.
+- Downloads the official Epsilon-Prism 4P/3P release jars and snapshots, verifies their SHA-256 checksums, and compiles the two small Akagi MJAI bridge classes against the matching release APIs.
+- Installs PxR into the existing `pxr-mahjong` Conda environment when found, or creates a separate Python 3.12+ environment under `models/pxr/runtime/.venv`. PxR's PyTorch dependencies are kept separate from the Akagi host and Prism runtime.
 
 **Epsilon install requirements:** Java 21 JDK (including `javac` and `jar`), Python 3.12, and internet access. No Maven installation or private package-registry credentials are required. The official jars include the Java inference engine; DJL may download the native CPU PyTorch runtime on first use (roughly 239 MB compressed and substantially more disk space after extraction). The bridge loads its model asynchronously so it does not block Akagi's per-reaction timeout; the first few HUD updates may therefore show Epsilon as unavailable while the model and native runtime are loading.
 
