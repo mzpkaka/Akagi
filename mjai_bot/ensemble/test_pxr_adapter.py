@@ -37,7 +37,7 @@ class PxrAdapterTests(unittest.TestCase):
         self.assertEqual(item["label"], "Skip")
         self.assertEqual(item["note"], "Pass")
 
-    def test_act_with_events_passes_decoded_event_objects(self):
+    def test_act_with_events_preserves_mjai_json_lines(self):
         class Action:
             tile = None
 
@@ -54,7 +54,7 @@ class PxrAdapterTests(unittest.TestCase):
             drawn_tile = None
 
         player = Player()
-        events = [{"type": "tsumo", "actor": 1, "pai": "8p"}]
+        events = ['{"type":"tsumo","actor":1,"pai":"8p"}']
         MODULE.act_with_events(player, Obs(), events)
 
         passed_events = player.turns[0][3]
@@ -63,6 +63,29 @@ class PxrAdapterTests(unittest.TestCase):
             ['{"type":"tsumo","actor":1,"pai":"8p"}'],
         )
         self.assertIsInstance(passed_events[0], str)
+
+    def test_act_with_events_encodes_dict_events_once(self):
+        class Action:
+            tile = None
+
+            def to_mjai(self):
+                return '{"type":"none"}'
+
+        class Player:
+            def _act(self, turns):
+                self.turns = turns
+                return [Action()]
+
+        class Obs:
+            player_id = 1
+            drawn_tile = None
+
+        player = Player()
+        MODULE.act_with_events(player, Obs(), [{"type": "tsumo", "actor": 1, "pai": "8p"}])
+        self.assertEqual(
+            player.turns[0][3],
+            ['{"type":"tsumo","actor":1,"pai":"8p"}'],
+        )
 
 
 if __name__ == "__main__":
