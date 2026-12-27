@@ -24,6 +24,7 @@ const MODEL_DOT_COLORS: Record<string, string> = {
   Mortal: '#3b82f6',
   Prism: '#22c55e',
   Miai: '#f97316',
+  PxR: '#a855f7',
 }
 
 type Props = {
@@ -70,7 +71,7 @@ export function BotShowList({ items, containerRef, variant = 'tile', className }
                     className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
                     style={{ backgroundColor: MODEL_DOT_COLORS[model] ?? '#9ca3af' }}
                   >
-                    {model === 'Mortal' ? 'M' : model === 'Prism' ? 'P' : model === 'Miai' ? 'A' : model.slice(0, 1).toUpperCase()}
+                    {model === 'Mortal' ? 'M' : model === 'Prism' ? 'P' : model === 'Miai' ? 'A' : model === 'PxR' ? 'X' : model.slice(0, 1).toUpperCase()}
                   </span>
                 ))}
               </div>
