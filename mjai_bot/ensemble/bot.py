@@ -1,4 +1,4 @@
-"""Three-model MJAI ensemble host for Akagi."""
+"""Four-model MJAI ensemble host for Akagi."""
 from __future__ import annotations
 
 import concurrent.futures
@@ -13,11 +13,12 @@ import threading
 import unicodedata
 from pathlib import Path
 
-NAMES = ("Mortal", "Epsilon-Prism v2", "Mikiri")
+NAMES = ("Mortal", "Epsilon-Prism v2", "Mikiri", "PxR")
 COMMAND_KEYS = {
     "Mortal": "mortal_command",
     "Epsilon-Prism v2": "epsilon_command",
     "Mikiri": "mikiri_command",
+    "PxR": "pxr_command",
 }
 try:
     config_path = os.environ.get("AKAGI_BOT_CONFIG")
@@ -26,13 +27,15 @@ except Exception as exc:
     print(f"[ensemble] config error: {exc}", file=sys.stderr)
     CONFIG = {}
 
-POOL = concurrent.futures.ThreadPoolExecutor(max_workers=3)
+POOL = concurrent.futures.ThreadPoolExecutor(max_workers=4)
 LOCKS = {name: threading.Lock() for name in NAMES}
 PROCESSES: dict[str, subprocess.Popen[str] | None] = {name: None for name in NAMES}
 PROCESS_COMMANDS: dict[str, str | None] = {name: None for name in NAMES}
 
 # Prism may need extra time for its first JVM/model initialization.
 EPSILON_STARTUP_TIMEOUT_SECONDS = 12.0
+PXR_STARTUP_TIMEOUT_SECONDS = 300.0
+PXR_RESPONSE_TIMEOUT_SECONDS = 30.0
 BACKEND_RESPONSE_TIMEOUT_SECONDS = 4.0
 ENSEMBLE_RESPONSE_TIMEOUT_SECONDS = 16.0
 
@@ -40,6 +43,25 @@ ENSEMBLE_RESPONSE_TIMEOUT_SECONDS = 16.0
 BOT_DIR = Path(__file__).resolve().parent
 BACKEND_DIR = BOT_DIR / "backends"
 MIKIRI_DIR = BOT_DIR / "models" / "mikiri"
+
+
+def _default_pxr_command() -> str:
+    """Find the optional dedicated PxR Conda environment without bundling it."""
+    executable = "python.exe" if os.name == "nt" else "python"
+    candidates = [
+        Path.home() / ".conda" / "envs" / "pxr-mahjong" / executable,
+        Path.home() / "miniconda3" / "envs" / "pxr-mahjong" / executable,
+        Path("C:/ProgramData/miniconda3/envs/pxr-mahjong/python.exe"),
+    ]
+    configured = str(CONFIG.get("pxr_python") or "").strip()
+    if configured:
+        candidate = Path(configured).expanduser()
+        if candidate.is_file():
+            return subprocess.list2cmdline([str(candidate), str(BOT_DIR / "pxr_adapter.py")])
+    python = next((p for p in candidates if p.is_file()), None)
+    if python is None:
+        return ""
+    return subprocess.list2cmdline([str(python), str(BOT_DIR / "pxr_adapter.py")])
 
 
 def _default_mortal_command(players: int) -> str:
@@ -83,7 +105,11 @@ def command_for(name: str, players: int) -> str:
     if name == "Mortal":
         return _default_mortal_command(players)
     if name == "Mikiri":
-        return f'"{sys.executable}" "{BOT_DIR / "mikiri_adapter.py"}"'
+        return f'"{sys.executable}" "{BOT_DIR / "mikiri_adapter.py"}'
+    if name == "PxR":
+        if players != 4:
+            return ""
+        return configured or _default_pxr_command()
     return ""
 
 
@@ -186,7 +212,7 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
                     ]
                 else:
                     argv = shlex.split(command)
-                if argv and argv[0].lower() in ("python", "python3"):
+                if name != "PxR" and argv and argv[0].lower() in ("python", "python3"):
                     argv[0] = sys.executable
                 child_env = None
                 child_cwd = None
@@ -238,6 +264,10 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
             timeout = (
                 EPSILON_STARTUP_TIMEOUT_SECONDS
                 if name == "Epsilon-Prism v2" and new_process
+                else PXR_STARTUP_TIMEOUT_SECONDS
+                if name == "PxR" and new_process
+                else PXR_RESPONSE_TIMEOUT_SECONDS
+                if name == "PxR"
                 else BACKEND_RESPONSE_TIMEOUT_SECONDS
             )
             response = _read_json_reply_with_timeout(
@@ -273,7 +303,11 @@ def hud_row(name: str, response: dict | None) -> dict:
                     )
                 )
                 if name == "Epsilon-Prism v2"
-                else "Backend not configured or no response"
+                else (
+                    "Configure pxr_python or install pxr-mahjong in the pxr-mahjong Conda environment"
+                    if name == "PxR"
+                    else "Backend not configured or no response"
+                )
             ),
         }
     action = {key: value for key, value in response.items() if key not in ("meta", "debug")}
