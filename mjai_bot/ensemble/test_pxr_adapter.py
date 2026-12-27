@@ -37,6 +37,30 @@ class PxrAdapterTests(unittest.TestCase):
         self.assertEqual(item["label"], "Skip")
         self.assertEqual(item["note"], "Pass")
 
+    def test_act_with_events_passes_decoded_event_objects(self):
+        class Action:
+            tile = None
+
+            def to_mjai(self):
+                return '{"type":"none"}'
+
+        class Player:
+            def _act(self, turns):
+                self.turns = turns
+                return [Action()]
+
+        class Obs:
+            player_id = 1
+            drawn_tile = None
+
+        player = Player()
+        events = [{"type": "tsumo", "actor": 1, "pai": "8p"}]
+        MODULE.act_with_events(player, Obs(), events)
+
+        passed_events = player.turns[0][3]
+        self.assertEqual(passed_events, events)
+        self.assertIsInstance(passed_events[0], dict)
+
 
 if __name__ == "__main__":
     unittest.main()
