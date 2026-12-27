@@ -48,11 +48,36 @@ class EnsembleBotTests(unittest.TestCase):
                 {"label": "Discard 6p", "value": "5.0%", "pais": ["6p"]},
             ]}},
         })
-        self.assertEqual(row["label"], "Discard 5p")
+        self.assertEqual(row["label"], "\u6253\u51fa 5p")
         self.assertEqual(row["models"], ["Mortal"])
         self.assertEqual(row["value"], "91.0%")
         self.assertEqual(row["note"], "")
         self.assertEqual(row["pais"], ["5p"])
+
+    def test_hud_action_labels_are_translated_to_chinese(self):
+        cases = {
+            "Discard 5m": "\u6253\u51fa 5m",
+            "Dahai 7p": "\u6253\u51fa 7p",
+            "Reach": "\u7acb\u76f4",
+            "Riichi \u8def discard 3s": "\u7acb\u76f4\uff08\u6253\u51fa 3s\uff09",
+            "Chi": "\u5403", "Pon": "\u78b0",
+            "Daiminkan": "\u6760", "Ankan": "\u6760", "Kakan": "\u6760",
+            "Hora": "\u8363\u548c", "Ron": "\u8363\u548c", "Tsumo": "\u81ea\u6478",
+            "Ryukyoku": "\u6d41\u5c40", "Skip": "\u8df3\u8fc7",
+            "Pass / no action": "\u8df3\u8fc7",
+        }
+        for source, expected in cases.items():
+            with self.subTest(source=source):
+                self.assertEqual(MODULE._translate_hud_action(source), expected)
+
+    def test_mikiri_model_name_is_preserved_while_action_note_is_translated(self):
+        row = MODULE.hud_row("Mikiri", {
+            "type": "pon",
+            "meta": {"show": {"items": [{"label": "Miai", "note": "Pon"}]}},
+        })
+        self.assertEqual(row["label"], "Miai")
+        self.assertEqual(row["note"], "\u78b0")
+        self.assertEqual(row["type"], "pon")
 
     def test_unavailable_models_are_not_merged_as_identical_actions(self):
         rows = [
@@ -75,6 +100,20 @@ class EnsembleBotTests(unittest.TestCase):
         self.assertEqual(merged[0]["pais"], ["5m"])
         self.assertEqual(merged[1]["label"], "Discard 6m")
         self.assertEqual(merged[1]["models"], ["Miai"])
+
+    def test_miai_has_priority_when_model_agreement_ties(self):
+        rows = [
+            {"label": "Action A", "models": ["Mortal", "Prism"], "type": "dahai", "pais": ["1m"]},
+            {"label": "Action B", "models": ["Mortal", "Miai"], "type": "dahai", "pais": ["2m"]},
+            {"label": "Action C", "models": ["Mortal", "Prism", "PxR"], "type": "dahai", "pais": ["3m"]},
+            {"label": "Action D", "models": ["Prism"], "type": "dahai", "pais": ["4m"]},
+            {"label": "Action E", "models": ["PxR"], "type": "dahai", "pais": ["5m"]},
+        ]
+        merged = MODULE.merge_hud_rows(rows)
+        self.assertEqual(
+            [row["label"] for row in merged],
+            ["Action C", "Action B", "Action A", "Action D", "Action E"],
+        )
 
     def test_same_tile_but_different_action_type_is_not_merged(self):
         rows = [
@@ -133,9 +172,9 @@ class EnsembleBotTests(unittest.TestCase):
         self.assertEqual(reply["type"], "none")
         rows = reply["meta"]["show"]["items"]
         self.assertEqual(len(rows), 2)
-        self.assertEqual(rows[0]["label"], "Discard 5m")
+        self.assertEqual(rows[0]["label"], "\u6253\u51fa 5m")
         self.assertEqual(rows[0]["models"], ["Mortal", "Prism", "PxR"])
-        self.assertEqual(rows[1]["label"], "Pon")
+        self.assertEqual(rows[1]["label"], "\u78b0")
         self.assertEqual(rows[1]["models"], ["Miai"])
         self.assertNotIn("2/3", reply["meta"]["show"]["title"])
         self.assertNotIn("consensus", reply["meta"]["show"]["title"].lower())

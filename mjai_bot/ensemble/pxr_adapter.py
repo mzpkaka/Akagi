@@ -7,6 +7,42 @@ import sys
 from pathlib import Path
 
 
+def _clean_unicode(value):
+    """Replace lone UTF-16 surrogates before passing events to Rust JSON."""
+    if isinstance(value, str):
+        result = []
+        index = 0
+        while index < len(value):
+            code = ord(value[index])
+            if 0xD800 <= code <= 0xDBFF:
+                if index + 1 < len(value):
+                    low = ord(value[index + 1])
+                    if 0xDC00 <= low <= 0xDFFF:
+                        result.append(chr(
+                            0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)
+                        ))
+                        index += 2
+                        continue
+                result.append(chr(0xFFFD))
+            elif 0xDC00 <= code <= 0xDFFF:
+                result.append(chr(0xFFFD))
+            else:
+                result.append(value[index])
+            index += 1
+        return "".join(result)
+    if isinstance(value, list):
+        return [_clean_unicode(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_clean_unicode(item) for item in value)
+    if isinstance(value, dict):
+        return {
+            _clean_unicode(key) if isinstance(key, str) else key:
+            _clean_unicode(item)
+            for key, item in value.items()
+        }
+    return value
+
+
 def load_config() -> dict:
     path = os.environ.get("AKAGI_BOT_CONFIG")
     return json.loads(Path(path).read_text(encoding="utf-8")) if path else {}
@@ -96,7 +132,7 @@ def main() -> None:
 
     for line in sys.stdin:
         try:
-            events = json.loads(line)
+            events = _clean_unicode(json.loads(line))
             if not isinstance(events, list):
                 raise ValueError("expected Akagi event array")
 

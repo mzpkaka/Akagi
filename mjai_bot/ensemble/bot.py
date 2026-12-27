@@ -288,6 +288,46 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
             return None
 
 
+def _translate_hud_action(text: str) -> str:
+    """Translate action wording for display without changing MJAI data."""
+    raw = str(text or "").strip()
+    if not raw:
+        return raw
+
+    normalized = raw.casefold().replace("_", " ").strip()
+    exact = {
+        "chi": "\u5403", "pon": "\u78b0",
+        "kan": "\u6760", "daiminkan": "\u6760",
+        "ankan": "\u6760", "kakan": "\u6760", "kan select": "\u6760",
+        "hora": "\u8363\u548c", "ron": "\u8363\u548c",
+        "tsumo": "\u81ea\u6478",
+        "ryukyoku": "\u6d41\u5c40",
+        "reach": "\u7acb\u76f4", "riichi": "\u7acb\u76f4",
+        "skip": "\u8df3\u8fc7", "pass": "\u8df3\u8fc7",
+        "pass / no action": "\u8df3\u8fc7",
+        "nukidora": "\u62d4\u5317",
+    }
+    if normalized in exact:
+        return exact[normalized]
+
+    for prefix in ("discard ", "dahai "):
+        if normalized.startswith(prefix):
+            tile = raw[len(prefix):].strip()
+            return f"\u6253\u51fa {tile}" if tile else "\u6253\u51fa"
+
+    for prefix in ("riichi", "reach"):
+        if normalized.startswith(prefix):
+            remainder = raw[len(prefix):].strip()
+            lowered = remainder.casefold()
+            for discard_prefix in ("\u8def discard ", "discard ", "dahai "):
+                if lowered.startswith(discard_prefix):
+                    tile = remainder[len(discard_prefix):].strip()
+                    return f"\u7acb\u76f4\uff08\u6253\u51fa {tile}\uff09" if tile else "\u7acb\u76f4"
+            return "\u7acb\u76f4"
+
+    return raw
+
+
 def hud_row(name: str, response: dict | None) -> dict:
     if not response:
         return {
@@ -314,24 +354,24 @@ def hud_row(name: str, response: dict | None) -> dict:
     action = {key: value for key, value in response.items() if key not in ("meta", "debug")}
     kind = action.get("type", "none")
     fallback = (
-        f"Discard {action.get('pai')}" if kind == "dahai" else
-        f"Riichi · discard {action.get('pai')}" if kind == "reach_dahai" else
-        "Pass / no action" if kind == "none" else
-        kind.replace("_", " ").title()
+        f"\u6253\u51fa {action.get('pai')}" if kind == "dahai" else
+        f"\u7acb\u76f4\uff08\u6253\u51fa {action.get('pai')}\uff09" if kind == "reach_dahai" else
+        "\u8df3\u8fc7" if kind == "none" else
+        _translate_hud_action(kind.replace("_", " ").title())
     )
     show = (response.get("meta") or {}).get("show") or {}
     items = show.get("items") or []
     if kind == "none" and not items:
         return {
             "label": {"Epsilon-Prism v2": "Prism", "Mikiri": "Miai"}.get(name, name),
-            "value": "—",
+            "value": "\u2014",
             "note": "No recommendation for this event",
         }
     first = items[0] if items and isinstance(items[0], dict) else {}
     row = {
-        "label": first.get("label") or fallback,
+        "label": _translate_hud_action(first.get("label") or fallback),
         "value": first.get("value") or kind,
-        "note": first.get("note") or "",
+        "note": _translate_hud_action(first.get("note") or ""),
         "models": [{"Epsilon-Prism v2": "Prism", "Mikiri": "Miai"}.get(name, name)],
         "type": first.get("type") or kind,
     }
@@ -382,8 +422,13 @@ def merge_hud_rows(rows: list[dict]) -> list[dict]:
             positions[key] = len(merged)
             merged.append(dict(row))
 
-    # Stable sort: highest agreement first; preserve original order for ties.
-    merged.sort(key=lambda item: len(item.get("models", [])), reverse=True)
+    # Rank by model agreement; prefer Miai when agreement counts tie.
+    merged.sort(
+        key=lambda item: (
+            -len(item.get("models", [])),
+            0 if "Miai" in item.get("models", []) else 1,
+        )
+    )
     return merged
 
 
