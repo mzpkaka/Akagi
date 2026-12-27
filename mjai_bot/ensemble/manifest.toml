@@ -85,6 +85,7 @@ type = "string"
 label = "Mortal 3-player command"
 default = ""
 help = "Persistent Mortal MJAI process for 3-player games. Takes priority over the generic Mortal command."
+
 [settings.pxr_python]
 type = "string"
 label = "PxR Python interpreter"
