@@ -128,16 +128,37 @@ class EnsembleBotTests(unittest.TestCase):
             "Mortal": {"type": "dahai", "pai": "5m"},
             "Epsilon-Prism v2": {"type": "dahai", "pai": "5m"},
             "Mikiri": {"type": "pon", "pai": "5m"},
+            "PxR": {"type": "dahai", "pai": "5m"},
         })
         self.assertEqual(reply["type"], "none")
         rows = reply["meta"]["show"]["items"]
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[0]["label"], "Discard 5m")
-        self.assertEqual(rows[0]["models"], ["Mortal", "Prism"])
+        self.assertEqual(rows[0]["models"], ["Mortal", "Prism", "PxR"])
         self.assertEqual(rows[1]["label"], "Pon")
         self.assertEqual(rows[1]["models"], ["Miai"])
         self.assertNotIn("2/3", reply["meta"]["show"]["title"])
         self.assertNotIn("consensus", reply["meta"]["show"]["title"].lower())
+
+
+    def test_pxr_is_not_called_or_shown_in_sanma_even_if_configured(self):
+        previous = MODULE.CONFIG
+        try:
+            MODULE.CONFIG = {"pxr_command": "pxr-bridge"}
+            self.assertEqual(MODULE.command_for("PxR", 3), "")
+            reply = MODULE.analysis_reply({}, players=3)
+            labels = [row["label"] for row in reply["meta"]["show"]["items"]]
+            self.assertNotIn("PxR", labels)
+        finally:
+            MODULE.CONFIG = previous
+
+    def test_pxr_custom_command_is_used_for_four_player_games(self):
+        previous = MODULE.CONFIG
+        try:
+            MODULE.CONFIG = {"pxr_command": "pxr-bridge"}
+            self.assertEqual(MODULE.command_for("PxR", 4), "pxr-bridge")
+        finally:
+            MODULE.CONFIG = previous
 
     def test_backend_reader_times_out_without_blocking_worker_pool(self):
         release = threading.Event()
