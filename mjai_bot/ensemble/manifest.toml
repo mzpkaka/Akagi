@@ -2,9 +2,9 @@ manifest_version = 1
 
 [bot]
 name = "ensemble"
-display = "Mortal + Epsilon Prism v2 + Mikiri"
-description = "Analysis-only HUD for Mortal, Epsilon-Prism v2, and Mikiri suggestions."
-version = "0.2.0"
+display = "Mortal + Epsilon Prism v2 + Miai + PxR"
+description = "Analysis-only HUD for Mortal, Epsilon-Prism v2, Miai, and four-player PxR suggestions."
+version = "0.3.0"
 supported_modes = ["4p", "3p"]
 
 [settings.mortal_command]
@@ -85,3 +85,20 @@ type = "string"
 label = "Mortal 3-player command"
 default = ""
 help = "Persistent Mortal MJAI process for 3-player games. Takes priority over the generic Mortal command."
+[settings.pxr_python]
+type = "string"
+label = "PxR Python interpreter"
+default = ""
+help = "Python executable in the pxr-mahjong environment. Auto-detects ~/.conda/envs/pxr-mahjong/python.exe when blank."
+
+[settings.pxr_device]
+type = "string"
+label = "PxR inference device"
+default = "auto"
+help = "auto selects CUDA when available, otherwise CPU. You can set cpu or cuda."
+
+[settings.pxr_command]
+type = "string"
+label = "PxR MJAI bridge command"
+default = ""
+help = "Optional advanced override. Leave blank to launch pxr_adapter.py with the detected PxR Python interpreter."
