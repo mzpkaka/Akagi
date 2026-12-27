@@ -1,4 +1,4 @@
-"""One-shot installer for Mortal, Epsilon-Prism v2 and Mikiri local analysis.
+"""One-shot installer for Mortal, Epsilon-Prism v2, Miai, and PxR local analysis.
 
 Run from this folder with Python 3.12:
     python install_all.py
