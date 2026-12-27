@@ -48,9 +48,11 @@ def format_suggestion(action: dict) -> dict:
 
 def act_with_events(player, obs, events: list[dict]) -> dict:
     """Run PxR with an explicit event window; seed its first decision with full history."""
-    # PxrPlayer._act expects MJAI JSON lines (list[str]), as obs.new_events() returns.
+    # RiichiEnv history/new_events may already contain MJAI JSON lines.
+    # Preserve strings verbatim; only encode dict events to avoid double-encoding.
     event_lines = [
-        json.dumps(event, ensure_ascii=False, separators=(",", ":"))
+        event if isinstance(event, str)
+        else json.dumps(event, ensure_ascii=False, separators=(",", ":"))
         for event in events
     ]
     action = player._act([(0, obs.player_id, obs, event_lines)])[0]
