@@ -61,7 +61,13 @@ The bridge runs only when `epsilon_local_selfplay` is enabled. It reads the opti
 
 The 4-player v760 and 3-player u3-v413 releases use different Epsilon API generations, so they are built as separate bridge processes rather than mixing incompatible jars. Epsilon code is GPL-3.0 and the published weights are MIT; review both license notices before redistributing the runtime or weights.
 
-## PxR runtime and licensing\n\nPxR uses the official `pxr_mahjong` package and RiichiEnv's event-driven `observe_event()` API. The bridge replays Akagi's MJAI events for the observing seat, calls `PxrPlayer.act_mjai()` only when that seat has a legal decision, and converts the top-1 result into HUD metadata. The selected action is never returned as an executable MJAI response. The default Python interpreter is auto-discovered at `%USERPROFILE%\\.conda\\envs\\pxr-mahjong\\python.exe`; set `pxr_python` in bot settings if the environment is elsewhere. `pxr_device` accepts `auto`, `cpu`, or `cuda`.\n\nThe PxR source code is MIT, but the published model weights are **CC BY-NC 4.0**. The installer does not download or bundle weights. On first inference, the official package downloads them to the user's local cache (`~/.cache/pxr-mahjong/models`). The weights are non-commercial: do not use them commercially or redistribute them outside the license terms.\n\n## Runtime and HUD behavior
+## PxR runtime and licensing
+
+PxR uses the official `pxr_mahjong` package and RiichiEnv's event-driven `observe_event()` API. The bridge replays Akagi's MJAI events for the observing seat, calls `PxrPlayer.act_mjai()` only when that seat has a legal decision, and converts the top-1 result into HUD metadata. The selected action is never returned as an executable MJAI response. The default Python interpreter is auto-discovered at `%USERPROFILE%\\.conda\\envs\\pxr-mahjong\\python.exe`; set `pxr_python` in bot settings if the environment is elsewhere. `pxr_device` accepts `auto`, `cpu`, or `cuda`.
+
+The PxR source code is MIT. The published model weights by **Shintaro Minami** are licensed **CC BY-NC 4.0** ([source repository](https://github.com/ShintaroMinami/pxr-mahjong)). The installer does not download or bundle weights. On first inference, the official package downloads them to the user's local cache (`~/.cache/pxr-mahjong/models`). The weights are non-commercial: do not use them commercially or redistribute them outside the license terms.
+
+## Runtime and HUD behavior
 
 - All four models are advisory only; no model action is sent to the game for execution.
 - Exactly one top-1 candidate is read from each responding backend.
