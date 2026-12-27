@@ -26,7 +26,7 @@ def format_suggestion(action: dict) -> dict:
     elif kind == "reach_dahai":
         label, note = f"Riichi · discard {pai}" if pai else "Riichi", ""
     elif kind in ("chi", "pon", "daiminkan", "ankan", "kakan"):
-        label, note = kind.replace("_", " ").title(), " ".join(tiles)
+        label, note = kind.replace("_", " ").title(), ""
     else:
         label, note = kind.replace("_", " ").title(), " ".join(tiles)
 
