@@ -48,13 +48,24 @@ def format_suggestion(action: dict) -> dict:
 
 def act_with_events(player, obs, events: list[dict]) -> dict:
     """Run PxR with an explicit event window; seed its first decision with full history."""
-    # RiichiEnv history/new_events may already contain MJAI JSON lines.
-    # Preserve strings verbatim; only encode dict events to avoid double-encoding.
-    event_lines = [
-        event if isinstance(event, str)
-        else json.dumps(event, ensure_ascii=False, separators=(",", ":"))
-        for event in events
-    ]
+    # The Rust Seats binding expects raw MJAI JSON lines (each line must
+    # decode to an Event object). Some RiichiEnv history paths yield a
+    # JSON-encoded string instead, so unwrap exactly that extra layer.
+    event_lines = []
+    for event in events:
+        if isinstance(event, str):
+            line = event
+            try:
+                decoded = json.loads(line)
+            except json.JSONDecodeError:
+                decoded = None
+            if isinstance(decoded, str):
+                line = decoded
+            event_lines.append(line)
+        else:
+            event_lines.append(
+                json.dumps(event, ensure_ascii=False, separators=(",", ":"))
+            )
     action = player._act([(0, obs.player_id, obs, event_lines)])[0]
     result = action.to_mjai()
     result = dict(json.loads(result) if isinstance(result, str) else result)
