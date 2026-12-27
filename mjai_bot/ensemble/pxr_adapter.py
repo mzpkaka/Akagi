@@ -48,11 +48,9 @@ def format_suggestion(action: dict) -> dict:
 
 def act_with_events(player, obs, events: list[dict]) -> dict:
     """Run PxR with an explicit event window; seed its first decision with full history."""
-    event_lines = [
-        json.dumps(event, ensure_ascii=False, separators=(",", ":"))
-        for event in events
-    ]
-    action = player._act([(0, obs.player_id, obs, event_lines)])[0]
+    # PxR's Rust-backed seats.add expects decoded event objects, not JSONL strings.
+    event_objects = [dict(event) for event in events]
+    action = player._act([(0, obs.player_id, obs, event_objects)])[0]
     result = action.to_mjai()
     result = dict(json.loads(result) if isinstance(result, str) else result)
     result.setdefault("actor", obs.player_id)
