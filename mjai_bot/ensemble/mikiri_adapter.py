@@ -49,13 +49,13 @@ def to_backend_reply(result):
 
     return reply
 
-
 def has_hud_recommendation(reply):
     """Keep HUD-only recommendations even when the MJAI action is none."""
     meta = reply.get("meta") or {}
     show = meta.get("show") or {}
     items = show.get("items") or []
     return bool(items)
+
 
 def read_cli_reply(stream):
     """Read the next MJAI JSON object, ignoring non-protocol CLI output."""
