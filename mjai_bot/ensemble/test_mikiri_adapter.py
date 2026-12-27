@@ -11,6 +11,22 @@ SPEC.loader.exec_module(MODULE)
 
 
 class MikiriAdapterTests(unittest.TestCase):
+    def test_json_sanitizer_replaces_isolated_surrogates_recursively(self):
+        value = {
+            "names": ["Player\udc00", "正常な名前", "😀"],
+            "nested": [{"\udc01": "value\udfff"}],
+        }
+        sanitized = MODULE.sanitize_json_value(value)
+
+        self.assertEqual(sanitized["names"], ["Player\ufffd", "正常な名前", "😀"])
+        self.assertEqual(sanitized["nested"], [{"\ufffd": "value\ufffd"}])
+
+    def test_sanitized_event_can_be_encoded_as_json(self):
+        import json
+        event = MODULE.sanitize_json_value({"names": ["Player\udc00", "😀"]})
+        encoded = json.dumps(event, separators=(",", ":"))
+        self.assertEqual(json.loads(encoded), {"names": ["Player\ufffd", "😀"]})
+
     def test_cli_reader_skips_non_protocol_stdout_lines(self):
         import io
         reply = MODULE.read_cli_reply(io.StringIO(
