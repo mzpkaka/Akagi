@@ -1,0 +1,42 @@
+"""Unit tests for the PxR HUD-only MJAI adapter."""
+import importlib.util
+from pathlib import Path
+import unittest
+
+MODULE_PATH = Path(__file__).with_name("pxr_adapter.py")
+SPEC = importlib.util.spec_from_file_location("pxr_adapter", MODULE_PATH)
+MODULE = importlib.util.module_from_spec(SPEC)
+assert SPEC and SPEC.loader
+SPEC.loader.exec_module(MODULE)
+
+
+class PxrAdapterTests(unittest.TestCase):
+    def test_discard_becomes_hud_metadata_only(self):
+        reply = MODULE.format_suggestion({"type": "dahai", "pai": "5m", "actor": 0})
+        self.assertEqual(reply["type"], "none")
+        item = reply["meta"]["show"]["items"][0]
+        self.assertEqual(item["label"], "Discard 5m")
+        self.assertEqual(item["type"], "dahai")
+        self.assertEqual(item["pais"], ["5m"])
+        self.assertNotIn("pai", reply)
+
+    def test_riichi_discard_is_distinguished(self):
+        item = MODULE.format_suggestion({"type": "reach_dahai", "pai": "4p"})["meta"]["show"]["items"][0]
+        self.assertEqual(item["label"], "Riichi · discard 4p")
+
+    def test_call_includes_consumed_tiles_for_matching(self):
+        item = MODULE.format_suggestion({
+            "type": "pon", "pai": "5m", "consumed": ["5m", "5m"], "target": 2
+        })["meta"]["show"]["items"][0]
+        self.assertEqual(item["type"], "pon")
+        self.assertEqual(item["pais"], ["5m", "5m", "5m"])
+        self.assertEqual(item["target"], 2)
+
+    def test_pass_is_displayed_as_skip(self):
+        item = MODULE.format_suggestion({"type": "none"})["meta"]["show"]["items"][0]
+        self.assertEqual(item["label"], "Skip")
+        self.assertEqual(item["note"], "Pass")
+
+
+if __name__ == "__main__":
+    unittest.main()
