@@ -127,19 +127,19 @@ def main() -> int:
     env["UV"] = uv
     env["UV_PYTHON"] = sys.executable
 
-    print("\n[1/3] Installing Mortal 3P + 4P and their isolated environments...")
+    print("\n[1/4] Installing Mortal 3P + 4P and their isolated environments...")
     run("install_mortal.py", str(ROOT / "backends"), env=env)
 
-    print("\n[2/3] Installing Mikiri runtime + 3P/4P model files...")
+    print("\n[2/4] Installing Mikiri runtime + 3P/4P model files...")
     run("install_mikiri.py", str(ROOT / "models" / "mikiri"), env=env)
 
     if sys.platform == "win32":
-        print("\n[3/3] Installing Java 21 and the local Epsilon MJAI bridge + 3P/4P snapshots...")
+        print("\n[3/4] Installing Java 21 and the local Epsilon MJAI bridge + 3P/4P snapshots...")
         epsilon_env = install_java21()
         epsilon_env["UV"] = uv
         run("install_epsilon.py", env=epsilon_env)
     else:
-        print("\n[3/3] Skipping Epsilon: official release JNI is currently verified on Windows x64 only.")
+        print("\n[3/4] Skipping Epsilon: official release JNI is currently verified on Windows x64 only.")
 
     print("\n[4/4] Installing PxR in its separate Python environment...")
     run("install_pxr.py", env=env)
