@@ -1,0 +1,125 @@
+"""Analysis-only MJAI bridge for PxR, using its dedicated Python environment."""
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+
+def load_config() -> dict:
+    path = os.environ.get("AKAGI_BOT_CONFIG")
+    return json.loads(Path(path).read_text(encoding="utf-8")) if path else {}
+
+
+def format_suggestion(action: dict) -> dict:
+    """Convert PxR's top-1 MJAI action into HUD metadata, never an executable reply."""
+    kind = str(action.get("type") or "none")
+    pai = action.get("pai")
+    consumed = action.get("consumed") or []
+    tiles = ([str(pai)] if pai else []) + [str(tile) for tile in consumed]
+
+    if kind == "none":
+        label, note = "Skip", "Pass"
+    elif kind == "dahai":
+        label, note = f"Discard {pai}" if pai else "Discard", ""
+    elif kind == "reach_dahai":
+        label, note = f"Riichi · discard {pai}" if pai else "Riichi", ""
+    elif kind in ("chi", "pon", "daiminkan", "ankan", "kakan"):
+        label, note = kind.replace("_", " ").title(), " ".join(tiles)
+    else:
+        label, note = kind.replace("_", " ").title(), " ".join(tiles)
+
+    row = {
+        "label": label,
+        "value": "Top 1",
+        "note": note,
+        "type": kind,
+    }
+    if tiles:
+        row["pais"] = tiles
+    if action.get("target") is not None:
+        row["target"] = action["target"]
+    return {
+        "type": "none",
+        "meta": {"show": {"title": "PxR · top 1", "items": [row]}},
+    }
+
+
+def main() -> None:
+    try:
+        cfg = load_config()
+    except Exception as exc:
+        print(f"[pxr-adapter] config: {type(exc).__name__}: {exc}", file=sys.stderr)
+        cfg = {}
+
+    player = None
+    env = None
+    seat = None
+    player_count = 4
+    device = str(cfg.get("pxr_device") or "auto").strip().lower()
+    if device == "auto":
+        device = None
+
+    for line in sys.stdin:
+        try:
+            events = json.loads(line)
+            if not isinstance(events, list):
+                raise ValueError("expected Akagi event array")
+
+            answer = {"type": "none"}
+            for event in events:
+                if not isinstance(event, dict):
+                    continue
+                kind = event.get("type")
+
+                if kind == "start_game":
+                    names = event.get("names")
+                    player_count = len(names) if isinstance(names, list) and names else 4
+                    seat = int(event.get("id", 0))
+                    env = None
+                    if player_count != 4:
+                        continue
+                    if player is None:
+                        import pxr_mahjong as pxr
+                        player = pxr.load(device=device, sample="deterministic")
+                        print(
+                            f"[pxr-adapter] loaded PxR: {player.describe()}",
+                            file=sys.stderr,
+                        )
+                    from riichienv import GameRule, RiichiEnv
+                    env = RiichiEnv(
+                        game_mode="4p-red-half",
+                        rule=GameRule.default_tenhou(),
+                    )
+                    obs = env.observe_event(event, seat)
+                elif kind == "end_game":
+                    if env is not None and seat is not None:
+                        env.observe_event(event, seat)
+                    env = None
+                    seat = None
+                    continue
+                elif env is not None and seat is not None and player_count == 4:
+                    obs = env.observe_event(event, seat)
+                else:
+                    continue
+
+                if obs is not None:
+                    suggestion = player.act_mjai(obs)
+                    answer = format_suggestion(suggestion)
+
+            print(json.dumps(answer, ensure_ascii=False, separators=(",", ":")), flush=True)
+        except Exception as exc:
+            print(
+                f"[pxr-adapter] {type(exc).__name__}: {exc}",
+                file=sys.stderr,
+            )
+            import traceback
+            traceback.print_exc(file=sys.stderr)
+            env = None
+            seat = None
+            print('{"type":"none"}', flush=True)
+
+
+if __name__ == "__main__":
+    main()
