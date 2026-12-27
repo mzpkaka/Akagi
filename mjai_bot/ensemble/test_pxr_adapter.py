@@ -58,8 +58,11 @@ class PxrAdapterTests(unittest.TestCase):
         MODULE.act_with_events(player, Obs(), events)
 
         passed_events = player.turns[0][3]
-        self.assertEqual(passed_events, events)
-        self.assertIsInstance(passed_events[0], dict)
+        self.assertEqual(
+            passed_events,
+            ['{"type":"tsumo","actor":1,"pai":"8p"}'],
+        )
+        self.assertIsInstance(passed_events[0], str)
 
 
 if __name__ == "__main__":
