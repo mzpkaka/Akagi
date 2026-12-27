@@ -64,6 +64,30 @@ class PxrAdapterTests(unittest.TestCase):
         )
         self.assertIsInstance(passed_events[0], str)
 
+    def test_act_with_events_unwraps_double_encoded_json_line(self):
+        class Action:
+            tile = None
+
+            def to_mjai(self):
+                return '{"type":"none"}'
+
+        class Player:
+            def _act(self, turns):
+                self.turns = turns
+                return [Action()]
+
+        class Obs:
+            player_id = 1
+            drawn_tile = None
+
+        player = Player()
+        events = ['"{\\"type\\":\\"tsumo\\",\\"actor\\":1,\\"pai\\":\\"8p\\"}"']
+        MODULE.act_with_events(player, Obs(), events)
+        self.assertEqual(
+            player.turns[0][3],
+            ['{"type":"tsumo","actor":1,"pai":"8p"}'],
+        )
+
     def test_act_with_events_encodes_dict_events_once(self):
         class Action:
             tile = None
