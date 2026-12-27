@@ -1,4 +1,4 @@
-[package]
+﻿[package]
 name = "akagi"
 version = "3.10.0"
 edition = "2021"
@@ -8,7 +8,7 @@ name = "akagi"
 
 [features]
 # Without this, Tauri builds in dev mode and the window loads the Vite
-# dev server (`devUrl`) instead of the embedded `frontendDist` — a plain
+# dev server (`devUrl`) instead of the embedded `frontendDist` 鈥?a plain
 # `cargo build --release` then shows "localhost refused to connect".
 # `cargo tauri build` passes it automatically; plain cargo builds must say
 # `--features custom-protocol`.
@@ -21,7 +21,7 @@ prost-build = "0.14"
 [dependencies]
 # `macos-private-api`: the suggestion overlay is a transparent window, and on
 # macOS `WebviewWindowBuilder::transparent` does not exist without this feature
-# — it is `#[cfg(any(not(target_os = "macos"), feature = "macos-private-api"))]`.
+# 鈥?it is `#[cfg(any(not(target_os = "macos"), feature = "macos-private-api"))]`.
 # Must stay in step with `app.macOSPrivateApi` in tauri.conf.json; the feature
 # is what makes the call compile, the config flag is what makes it take effect.
 # The catch is that it uses private Apple APIs, so a build with it cannot be
@@ -112,4 +112,5 @@ tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc
 # awaits it). The fork is 0.9.1 plus one commit that auto-attaches without
 # pausing. Drop this once a release carries the fix.
 [patch.crates-io]
-chromiumoxide = { git = "https://github.com/shinkuan/chromiumoxide", rev = "17c2e5a8b4a5832f0df7e17e291d95a12d643703" }
+chromiumoxide = { path = "vendor/shinkuan-chromiumoxide-17c2e5a" }
+

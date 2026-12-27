@@ -62,11 +62,7 @@ pub fn install<R: Runtime>(app: &AppHandle<R>, state: AppState) -> Result<()> {
 
 fn spawn_forwarders<R: Runtime>(app: AppHandle<R>, state: AppState) {
     forward(app.clone(), state.mjai_bus.subscribe(), "mjai-event");
-    forward(
-        app.clone(),
-        state.bot_response_bus.subscribe(),
-        "bot-response",
-    );
+    spawn_bot_response_forwarder(app.clone(), state.clone());
     forward(app.clone(), state.notify_bus.subscribe(), "notify");
     forward(
         app.clone(),
@@ -94,8 +90,32 @@ fn spawn_forwarders<R: Runtime>(app: AppHandle<R>, state: AppState) {
     spawn_capture_status_forwarder(app, state);
 }
 
-/// Plain forwarder: subscribe, drain, emit. `Lagged` is logged once and
 /// the loop continues (broadcast auto-resumes after lag).
+
+// Bot responses are streamed and cached so a newly opened overlay can
+// recover the latest suggestion even if it missed the original broadcast.
+fn spawn_bot_response_forwarder<R: Runtime>(app: AppHandle<R>, state: AppState) {
+    let mut rx = state.bot_response_bus.subscribe();
+    let snapshot = state.latest_bot_response.clone();
+
+    tauri::async_runtime::spawn(async move {
+        loop {
+            match rx.recv().await {
+                Ok(response) => {
+                    *snapshot.write().await = Some(response.clone());
+
+                    if let Err(e) = app.emit("bot-response", &response) {
+                        warn!("ipc emit bot-response failed: {e}");
+                    }
+                }
+                Err(broadcast::error::RecvError::Lagged(n)) => {
+                    warn!("ipc forwarder bot-response lagged by {n}");
+                }
+                Err(broadcast::error::RecvError::Closed) => return,
+            }
+        }
+    });
+}
 fn forward<R, T>(app: AppHandle<R>, mut rx: broadcast::Receiver<T>, event: &'static str)
 where
     R: Runtime,

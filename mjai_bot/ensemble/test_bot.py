@@ -48,9 +48,10 @@ class EnsembleBotTests(unittest.TestCase):
                 {"label": "Discard 6p", "value": "5.0%", "pais": ["6p"]},
             ]}},
         })
-        self.assertEqual(row["label"], "Mortal")
+        self.assertEqual(row["label"], "Discard 5p")
+        self.assertEqual(row["models"], ["Mortal"])
         self.assertEqual(row["value"], "91.0%")
-        self.assertEqual(row["note"], "Discard 5p")
+        self.assertEqual(row["note"], "")
         self.assertEqual(row["pais"], ["5p"])
 
     def test_unavailable_models_are_not_merged_as_identical_actions(self):
@@ -59,19 +60,21 @@ class EnsembleBotTests(unittest.TestCase):
             MODULE.hud_row("Epsilon-Prism v2", {"type": "none"}),
         ]
         merged = MODULE.merge_hud_rows(rows)
-        self.assertEqual([row["label"] for row in merged], ["Mortal", "Epsilon-Prism v2"])
+        self.assertEqual([row["label"] for row in merged], ["Mortal", "Prism"])
 
     def test_identical_top_one_actions_are_merged(self):
         rows = [
-            {"label": "Mortal", "type": "dahai", "pais": ["5m"], "note": "Discard 5m", "value": "91%"},
-            {"label": "Epsilon-Prism v2", "type": "dahai", "pais": ["5m"], "note": "打 5m", "value": "88%"},
-            {"label": "Mikiri", "type": "dahai", "pais": ["6m"], "note": "Discard 6m", "value": "7%"},
+            {"label": "Discard 5m", "models": ["Mortal"], "type": "dahai", "pais": ["5m"], "note": "Discard 5m", "value": "91%"},
+            {"label": "Discard 5m", "models": ["Prism"], "type": "dahai", "pais": ["5m"], "note": "Discard 5m", "value": "88%"},
+            {"label": "Discard 6m", "models": ["Miai"], "type": "dahai", "pais": ["6m"], "note": "Discard 6m", "value": "7%"},
         ]
         merged = MODULE.merge_hud_rows(rows)
         self.assertEqual(len(merged), 2)
-        self.assertEqual(merged[0]["label"], "Mortal + Epsilon-Prism v2")
+        self.assertEqual(merged[0]["label"], "Discard 5m")
+        self.assertEqual(merged[0]["models"], ["Mortal", "Prism"])
         self.assertEqual(merged[0]["pais"], ["5m"])
-        self.assertEqual(merged[1]["label"], "Mikiri")
+        self.assertEqual(merged[1]["label"], "Discard 6m")
+        self.assertEqual(merged[1]["models"], ["Miai"])
 
     def test_same_tile_but_different_action_type_is_not_merged(self):
         rows = [
@@ -129,8 +132,10 @@ class EnsembleBotTests(unittest.TestCase):
         self.assertEqual(reply["type"], "none")
         rows = reply["meta"]["show"]["items"]
         self.assertEqual(len(rows), 2)
-        self.assertEqual(rows[0]["label"], "Mortal + Epsilon-Prism v2")
-        self.assertEqual(rows[1]["label"], "Mikiri")
+        self.assertEqual(rows[0]["label"], "Discard 5m")
+        self.assertEqual(rows[0]["models"], ["Mortal", "Prism"])
+        self.assertEqual(rows[1]["label"], "Pon")
+        self.assertEqual(rows[1]["models"], ["Miai"])
         self.assertNotIn("2/3", reply["meta"]["show"]["title"])
         self.assertNotIn("consensus", reply["meta"]["show"]["title"].lower())
 
@@ -230,7 +235,11 @@ for line in sys.stdin:
 """,
                     encoding="utf-8",
                 )
-                MODULE.CONFIG = {"mortal_command": shlex.join([sys.executable, str(backend)])}
+                MODULE.CONFIG = {"mortal_command": (
+                    MODULE.subprocess.list2cmdline([sys.executable, str(backend)])
+                    if MODULE.os.name == "nt"
+                    else shlex.join([sys.executable, str(backend)])
+                )}
                 first_events = [{"type": "start_game", "id": 0, "num_players": 4}]
                 second_events = [{"type": "tsumo", "actor": 0, "pai": "6m"}]
                 try:

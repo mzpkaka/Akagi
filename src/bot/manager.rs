@@ -648,6 +648,13 @@ impl BotManager {
             }
         };
 
+        // Prism may need extra time for its first JVM/model startup.
+        // Keep the normal timeout for every other bot.
+        let mut bot = bot;
+        if bot_name == "ensemble" {
+            bot.set_react_timeout(std::time::Duration::from_secs(20));
+        }
+
         info!(bot = %bot_name, actor_id, "bot runner spawned");
         self.emit_status(BotStatus::Ready {
             bot: bot_name.clone(),

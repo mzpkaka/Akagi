@@ -10,7 +10,7 @@ use crate::bot::install::{self, GithubInstallSpec, LocalZipInstallSpec};
 use crate::bot::manifest::{self, BotSource};
 use crate::bot::runtime;
 use crate::bot::sync_guard::SyncGuard;
-use crate::bot::{BotEntry, BotRegistry};
+use crate::bot::{BotEntry, BotRegistry, BotResponse};
 use crate::config::AppConfig;
 use crate::game_state::mahgen_view::MahgenView;
 use crate::game_state::snapshot::GameStateSnapshot;
@@ -1300,6 +1300,13 @@ pub async fn get_analysis(state: State<'_, AppState>) -> CmdResult<Option<Analys
     Ok(state.analysis_cache.read().await.clone())
 }
 
+/// Latest bot response. Used by overlays to recover an event received
+/// before their event listener was registered.
+#[tauri::command]
+pub async fn get_latest_bot_response(state: State<'_, AppState>) -> CmdResult<Option<BotResponse>> {
+    Ok(state.latest_bot_response.read().await.clone())
+}
+
 /// Live game-state snapshot from the tracker. `None` before any
 /// `start_game` event has been observed.
 #[tauri::command]
@@ -1953,6 +1960,7 @@ macro_rules! ipc_handlers {
             $crate::ipc::commands::pack_logs,
             $crate::ipc::commands::subscribe_inspector,
             $crate::ipc::commands::get_analysis,
+            $crate::ipc::commands::get_latest_bot_response,
             $crate::ipc::commands::get_game_snapshot,
             $crate::ipc::commands::get_mahgen_view,
             $crate::ipc::commands::compute_bot_hora_score,

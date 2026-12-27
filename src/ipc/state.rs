@@ -17,7 +17,7 @@
 
 use crate::analysis::runner::AnalysisCache;
 use crate::autoplay::AutoplayContext;
-use crate::bot::{PythonRuntime, ServerMessages};
+use crate::bot::{BotResponse, PythonRuntime, ServerMessages};
 use crate::config::AppConfig;
 use crate::event_bus::{
     AnalysisBus, BotResponseBus, BotStatusBus, CaptureStatusBus, HistoryBus, MjaiBus, NotifyBus,
@@ -72,6 +72,8 @@ pub struct AppState {
     /// runs off this rather than `mjai_bus` — see `event_bus::TrackedEvent`.
     pub post_tracker_bus: PostTrackerBus,
     pub bot_response_bus: BotResponseBus,
+    /// Latest bot response for overlays that subscribe after the first event.
+    pub latest_bot_response: Arc<RwLock<Option<BotResponse>>>,
     pub bot_status_bus: BotStatusBus,
     pub capture_status_bus: CaptureStatusBus,
     pub notify_bus: NotifyBus,
@@ -164,6 +166,7 @@ impl AppState {
             mjai_bus,
             post_tracker_bus,
             bot_response_bus,
+            latest_bot_response: Arc::new(RwLock::new(None)),
             bot_status_bus,
             capture_status_bus,
             server_messages: ServerMessages::new(notify_bus.clone()),

@@ -748,7 +748,6 @@ dependencies = [
 [[package]]
 name = "chromiumoxide"
 version = "0.9.1"
-source = "git+https://github.com/shinkuan/chromiumoxide?rev=17c2e5a8b4a5832f0df7e17e291d95a12d643703#17c2e5a8b4a5832f0df7e17e291d95a12d643703"
 dependencies = [
  "async-tungstenite",
  "base64 0.22.1",
@@ -774,7 +773,6 @@ dependencies = [
 [[package]]
 name = "chromiumoxide_cdp"
 version = "0.9.1"
-source = "git+https://github.com/shinkuan/chromiumoxide?rev=17c2e5a8b4a5832f0df7e17e291d95a12d643703#17c2e5a8b4a5832f0df7e17e291d95a12d643703"
 dependencies = [
  "chromiumoxide_pdl",
  "chromiumoxide_types",
@@ -785,7 +783,6 @@ dependencies = [
 [[package]]
 name = "chromiumoxide_pdl"
 version = "0.9.1"
-source = "git+https://github.com/shinkuan/chromiumoxide?rev=17c2e5a8b4a5832f0df7e17e291d95a12d643703#17c2e5a8b4a5832f0df7e17e291d95a12d643703"
 dependencies = [
  "chromiumoxide_types",
  "either",
@@ -800,7 +797,6 @@ dependencies = [
 [[package]]
 name = "chromiumoxide_types"
 version = "0.9.1"
-source = "git+https://github.com/shinkuan/chromiumoxide?rev=17c2e5a8b4a5832f0df7e17e291d95a12d643703#17c2e5a8b4a5832f0df7e17e291d95a12d643703"
 dependencies = [
  "serde",
  "serde_json",

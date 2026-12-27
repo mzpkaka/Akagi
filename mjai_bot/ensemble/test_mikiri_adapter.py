@@ -11,6 +11,35 @@ SPEC.loader.exec_module(MODULE)
 
 
 class MikiriAdapterTests(unittest.TestCase):
+    def test_cli_reader_skips_non_protocol_stdout_lines(self):
+        import io
+        reply = MODULE.read_cli_reply(io.StringIO(
+            "Mikiri runtime initialized\n"
+            '{"type":"none"}\n'
+        ))
+        self.assertEqual(reply, {"type": "none"})
+
+    def test_cli_reader_ignores_json_diagnostics_without_mjai_type(self):
+        import io
+        reply = MODULE.read_cli_reply(io.StringIO(
+            '{"message":"starting model"}\n'
+            '{"type":"none"}\n'
+        ))
+        self.assertEqual(reply, {"type": "none"})
+
+    def test_cli_reader_accepts_mikiri_analysis_session_result(self):
+        import io
+        import json
+        result = {
+            "acted": True,
+            "reply": {"type": "dahai", "pai": "5p"},
+            "top_k": [{"prob": 0.73, "mjai": {"type": "dahai", "pai": "5p"}}],
+        }
+        reply = MODULE.read_cli_reply(io.StringIO(
+            '{"message":"starting model"}\n' + json.dumps(result) + "\n"
+        ))
+        self.assertEqual(reply, result)
+
     def test_only_first_candidate_is_exposed(self):
         response = MODULE.to_backend_reply({
             "acted": True,
@@ -28,6 +57,28 @@ class MikiriAdapterTests(unittest.TestCase):
         self.assertEqual(items[0]["note"], "Discard 5p")
         self.assertEqual(items[0]["pais"], ["5p"])
 
+    def test_pass_candidate_is_exposed_as_skip_without_changing_mjai_action(self):
+        response = MODULE.to_backend_reply({
+            "acted": True,
+            "reply": {"type": "none"},
+            "top_k": [{
+                "prob": 0.81,
+                "label": "pass",
+                "mjai": {"type": "none"},
+            }],
+        })
+
+        self.assertEqual(response["type"], "none")
+        items = response["meta"]["show"]["items"]
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["label"], "Skip")
+        self.assertEqual(items[0]["value"], "81.0%")
+        self.assertEqual(items[0]["note"], "")
+        self.assertEqual(items[0]["type"], "none")
+        self.assertTrue(MODULE.has_hud_recommendation(response))
+
+    def test_none_without_hud_items_is_not_a_recommendation(self):
+        self.assertFalse(MODULE.has_hud_recommendation({"type": "none"}))
     def test_non_decision_returns_none(self):
         self.assertEqual(MODULE.to_backend_reply({"acted": False, "reply": None}), {"type": "none"})
 

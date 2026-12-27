@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { BotShowList } from '@/components/BotShowList'
@@ -7,16 +7,16 @@ import { invoke, listen } from '@/lib/tauri'
 import type { AppConfig, BotResponse, OverlayConfig, ShowMeta } from '@/types'
 
 // The always-on-top overlay window's entire UI. Mounted by main.tsx instead of
-// the router when the window label is `overlay` — no sidebar, no statusbar, no
+// the router when the window label is `overlay` 鈥?no sidebar, no statusbar, no
 // route tree, and deliberately no `useTauriBridge`: this window wants one event
 // (`bot-response`), not the whole app's state.
 //
 // The window itself is transparent; the rounded card below is the only thing
 // that gets drawn. Everything inside the card is `pointer-events: none` so that
-// a mousedown anywhere lands on the drag region and moves the window — except
+// a mousedown anywhere lands on the drag region and moves the window 鈥?except
 // the close button, which opts back in.
 
-// Only used if `get_config` fails — a blank overlay would be worse than a
+// Only used if `get_config` fails 鈥?a blank overlay would be worse than a
 // default-looking one. Mirrors `OverlayConfig::default()`.
 const FALLBACK: OverlayConfig = {
   enabled: true,
@@ -33,6 +33,7 @@ export function Overlay() {
   useEffect(() => {
     const unlistens: Array<() => void> = []
     let cancelled = false
+    let receivedLiveEvent = false
 
     // The window is opened by the backend, so config is already on disk;
     // `overlay-config` keeps us in step with later edits in Settings.
@@ -41,15 +42,37 @@ export function Overlay() {
         if (!cancelled) setCfg(c.overlay)
       })
       .catch(() => {
-        /* keep the fallback — a blank overlay would be worse than a default one */
+        /* keep the fallback 鈥?a blank overlay would be worse than a default one */
       })
 
-    listen<BotResponse>('bot-response', (r) => {
-      const s = pickShow(r.meta)
-      // Responses without a `show` block (e.g. a bare `none`) must not wipe
-      // the last real suggestion off the screen.
-      if (s) setShow(s)
-    }).then((u) => unlistens.push(u))
+    
+
+    const setupBotResponse = async () => {
+      const unlisten = await listen<BotResponse>('bot-response', (r) => {
+        receivedLiveEvent = true
+        const s = pickShow(r.meta)
+        if (s) setShow(s)
+      })
+
+      if (cancelled) {
+        unlisten()
+        return
+      }
+
+      unlistens.push(unlisten)
+
+      try {
+        const latest = await invoke<BotResponse | null>('get_latest_bot_response')
+        if (!cancelled && !receivedLiveEvent && latest) {
+          const s = pickShow(latest.meta)
+          if (s) setShow(s)
+        }
+      } catch {
+        // Keep listening even if the snapshot is unavailable.
+      }
+    }
+
+    void setupBotResponse().catch(() => {})
 
     listen<OverlayConfig>('overlay-config', (c) => setCfg(c)).then((u) => unlistens.push(u))
 
@@ -99,7 +122,7 @@ export function Overlay() {
         {/* min-h-0 is what gives this a definite height to hand down: without it
             a flex child refuses to shrink below its content, the rows never get
             a height to split, and the list collapses to hugging its content. */}
-        <div className="min-h-0 flex-1 overflow-hidden px-1.5 pb-1.5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5">
           {items.length === 0 ? (
             <span className="px-1 text-xs text-muted-foreground">{t('overlay.empty')}</span>
           ) : (
@@ -110,3 +133,4 @@ export function Overlay() {
     </div>
   )
 }
+

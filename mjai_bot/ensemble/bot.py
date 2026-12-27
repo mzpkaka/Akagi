@@ -31,6 +31,11 @@ LOCKS = {name: threading.Lock() for name in NAMES}
 PROCESSES: dict[str, subprocess.Popen[str] | None] = {name: None for name in NAMES}
 PROCESS_COMMANDS: dict[str, str | None] = {name: None for name in NAMES}
 
+# Prism may need extra time for its first JVM/model initialization.
+EPSILON_STARTUP_TIMEOUT_SECONDS = 12.0
+BACKEND_RESPONSE_TIMEOUT_SECONDS = 4.0
+ENSEMBLE_RESPONSE_TIMEOUT_SECONDS = 16.0
+
 
 BOT_DIR = Path(__file__).resolve().parent
 BACKEND_DIR = BOT_DIR / "backends"
@@ -61,7 +66,8 @@ def _default_epsilon_command(players: int) -> str:
         "com.epsilon.reviewer.AkagiMjaiBridge3p"
         if players == 3 else "com.epsilon.reviewer.AkagiMjaiBridge4p"
     )
-    return shlex.join([java, "-cp", classpath, main_class])
+    command = [java, "-cp", classpath, main_class]
+    return subprocess.list2cmdline(command) if os.name == "nt" else shlex.join(command)
 
 
 def command_for(name: str, players: int) -> str:
@@ -167,13 +173,34 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
         if proc is not None and proc.poll() is None and PROCESS_COMMANDS[name] != command:
             stop_backend(name)
             proc = None
+        new_process = False
         if proc is None or proc.poll() is not None:
             try:
-                argv = shlex.split(command)
+                if os.name == "nt":
+                    argv = shlex.split(command, posix=False)
+                    argv = [
+                        arg[1:-1]
+                        if len(arg) >= 2 and arg[0] == arg[-1] == '"'
+                        else arg
+                        for arg in argv
+                    ]
+                else:
+                    argv = shlex.split(command)
                 if argv and argv[0].lower() in ("python", "python3"):
                     argv[0] = sys.executable
                 child_env = None
                 child_cwd = None
+                if name == "Mortal":
+                    # Match the official smoke test's working directory for
+                    # auto-discovered Mortal installs. Do not override cwd for
+                    # a user-supplied custom command.
+                    mode = "3p" if players == 3 else "4p"
+                    mortal_folder = BACKEND_DIR / f"mortal-{mode}"
+                    has_custom_command = bool(
+                        CONFIG.get(f"mortal_command_{mode}") or CONFIG.get("mortal_command")
+                    )
+                    if not has_custom_command and mortal_folder.is_dir():
+                        child_cwd = str(mortal_folder)
                 if name == "Epsilon-Prism v2":
                     child_env = os.environ.copy()
                     config_path = child_env.get("AKAGI_BOT_CONFIG")
@@ -196,6 +223,7 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
                 )
                 PROCESSES[name] = proc
                 PROCESS_COMMANDS[name] = command
+                new_process = True
             except Exception as exc:
                 print(f"[ensemble] start {name}: {exc}", file=sys.stderr)
                 PROCESSES[name] = None
@@ -207,7 +235,22 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
                 raise RuntimeError("backend pipes are unavailable")
             proc.stdin.write(json.dumps(events, separators=(",", ":")) + "\n")
             proc.stdin.flush()
-            return _read_json_reply_with_timeout(proc.stdout, timeout=4.0)
+            timeout = (
+                EPSILON_STARTUP_TIMEOUT_SECONDS
+                if name == "Epsilon-Prism v2" and new_process
+                else BACKEND_RESPONSE_TIMEOUT_SECONDS
+            )
+            response = _read_json_reply_with_timeout(
+                proc.stdout,
+                timeout=timeout,
+            )
+            if name == "Epsilon-Prism v2" and new_process:
+                print(
+                    f"[ensemble] Prism first response received "
+                    f"(timeout={timeout:.1f}s)",
+                    file=sys.stderr,
+                )
+            return response
         except Exception as exc:
             print(f"[ensemble] {name}: {exc}", file=sys.stderr)
             stop_backend(name)
@@ -217,7 +260,7 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
 def hud_row(name: str, response: dict | None) -> dict:
     if not response:
         return {
-            "label": name,
+            "label": {"Epsilon-Prism v2": "Prism", "Mikiri": "Miai"}.get(name, name),
             "value": "Unavailable",
             "note": (
                 (
@@ -245,19 +288,18 @@ def hud_row(name: str, response: dict | None) -> dict:
     items = show.get("items") or []
     if kind == "none" and not items:
         return {
-            "label": name,
+            "label": {"Epsilon-Prism v2": "Prism", "Mikiri": "Miai"}.get(name, name),
             "value": "—",
             "note": "No recommendation for this event",
         }
     first = items[0] if items and isinstance(items[0], dict) else {}
     row = {
-        "label": name,
+        "label": first.get("label") or fallback,
         "value": first.get("value") or kind,
-        "note": first.get("label") or fallback,
+        "note": first.get("note") or "",
+        "models": [{"Epsilon-Prism v2": "Prism", "Mikiri": "Miai"}.get(name, name)],
         "type": first.get("type") or kind,
     }
-    if first.get("note"):
-        row["note"] += " · " + str(first["note"])
     if first.get("pais"):
         row["pais"] = first["pais"]
     elif first.get("pai"):
@@ -285,23 +327,28 @@ def _suggestion_key(row: dict) -> tuple:
 
 
 def merge_hud_rows(rows: list[dict]) -> list[dict]:
-    """Merge identical top-1 recommendations and list every agreeing model."""
+    """Merge identical top-1 recommendations and rank by model agreement."""
     merged: list[dict] = []
     positions: dict[tuple, int] = {}
+
     for row in rows:
-        if row.get("value") in ("—", "Unavailable"):
+        # Unavailable/no-recommendation rows are informational, not votes.
+        if not row.get("models"):
             merged.append(dict(row))
             continue
+
         key = _suggestion_key(row)
         if key in positions:
             current = merged[positions[key]]
-            current["label"] += " + " + row["label"]
-            # Retain the highest-confidence display value if available.
+            current.setdefault("models", []).extend(row.get("models", []))
             if current.get("value") in (None, "", "Top 1") and row.get("value"):
                 current["value"] = row["value"]
         else:
             positions[key] = len(merged)
             merged.append(dict(row))
+
+    # Stable sort: highest agreement first; preserve original order for ties.
+    merged.sort(key=lambda item: len(item.get("models", [])), reverse=True)
     return merged
 
 
@@ -358,11 +405,25 @@ def main() -> None:
                 for name in NAMES
             }
             replies = {}
+            done, not_done = concurrent.futures.wait(
+                futures.values(),
+                timeout=ENSEMBLE_RESPONSE_TIMEOUT_SECONDS,
+            )
+
             for name, future in futures.items():
+                if future not in done:
+                    print(
+                        f"[ensemble] {name} timed out after "
+                        f"{ENSEMBLE_RESPONSE_TIMEOUT_SECONDS:.1f}s",
+                        file=sys.stderr,
+                    )
+                    replies[name] = None
+                    continue
+
                 try:
-                    replies[name] = future.result(timeout=4.5)
+                    replies[name] = future.result()
                 except Exception as exc:
-                    print(f"[ensemble] {name} timed out: {exc}", file=sys.stderr)
+                    print(f"[ensemble] {name} failed: {exc}", file=sys.stderr)
                     replies[name] = None
 
             print(json.dumps(analysis_reply(replies), separators=(",", ":")), flush=True)

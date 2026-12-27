@@ -155,15 +155,11 @@ public final class AkagiMjaiBridge4p {
   }
 
   private JsonObject suggestion(JsonArray batch) {
-    if (ended || game == null || game.roundNumber() == 0
-        || policyFuture == null || !policyFuture.isDone()) return none();
-    if (policyFuture.isCompletedExceptionally()) {
-      try { policyFuture.join(); }
-      catch (Exception failure) { failure.printStackTrace(System.err); }
+    if (ended || game == null || game.roundNumber() == 0 || policyFuture == null) {
       return none();
     }
     try {
-      ReviewPolicy policy = policyFuture.getNow(null);
+      ReviewPolicy policy = policyFuture.get(10, java.util.concurrent.TimeUnit.SECONDS);
       if (policy == null) return none();
       JsonObject last = batch.isEmpty() ? new JsonObject() : batch.get(batch.size() - 1).getAsJsonObject();
       String lastType = last.has("type") ? last.get("type").getAsString() : "";
@@ -196,6 +192,13 @@ public final class AkagiMjaiBridge4p {
         if (current > selected) best = i;
       }
       return format(legal.get(best), probabilities[best], state.getTurnEvent());
+    } catch (java.util.concurrent.TimeoutException failure) {
+      System.err.println("[epsilon-4p] timed out waiting for Prism policy");
+      return none();
+    } catch (InterruptedException failure) {
+      Thread.currentThread().interrupt();
+      System.err.println("[epsilon-4p] interrupted while waiting for Prism policy");
+      return none();
     } catch (Exception failure) {
       failure.printStackTrace(System.err);
       return none();

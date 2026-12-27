@@ -8,28 +8,79 @@ def load_config():
     return json.loads(Path(p).read_text(encoding="utf-8")) if p else {}
 
 def to_backend_reply(result):
-    # --analyze returns SessionStepResult, preserving the chosen MJAI reply
-    # and the model's ranked candidate list. Keep only the first candidate.
+    # A missing decision is not a recommendation.
     if not result.get("acted") or not result.get("reply"):
         return {"type": "none"}
+
     reply = dict(result["reply"])
     candidates = result.get("top_k") or []
-    if candidates:
+
+    if isinstance(candidates, list) and candidates:
         first = candidates[0]
-        prob = first.get("prob")
-        value = f"{float(prob) * 100:.1f}%" if prob is not None else "Top 1"
-        mjai = first.get("mjai") or {}
-        row = {
-            "label": "Mikiri",
-            "value": value,
-            "note": first.get("label") or "First candidate",
-            "type": mjai.get("type") or reply.get("type", "none"),
-        }
-        pai = mjai.get("pai")
-        if pai:
-            row["pais"] = [pai]
-        reply["meta"] = {"show": {"title": "Mikiri · top 1", "items": [row]}}
+        if isinstance(first, dict):
+            prob = first.get("prob")
+            value = f"{float(prob) * 100:.1f}%" if prob is not None else "Top 1"
+            mjai = first.get("mjai") or {}
+            candidate_label = str(first.get("label") or "First candidate")
+
+            # Mikiri represents an explicit pass as MJAI none + label pass.
+            is_pass = (
+                isinstance(mjai, dict)
+                and mjai.get("type") == "none"
+                and candidate_label.strip().casefold() in {"pass", "skip"}
+            )
+
+            row = {
+                "label": "Skip" if is_pass else "Mikiri",
+                "value": value,
+                "note": "" if is_pass else candidate_label,
+                "type": mjai.get("type") or reply.get("type", "none"),
+            }
+            pai = mjai.get("pai") if isinstance(mjai, dict) else None
+            if pai:
+                row["pais"] = [pai]
+
+            reply["meta"] = {
+                "show": {
+                    "title": "Mikiri · top 1",
+                    "items": [row],
+                }
+            }
+
     return reply
+
+
+def has_hud_recommendation(reply):
+    """Keep HUD-only recommendations even when the MJAI action is none."""
+    meta = reply.get("meta") or {}
+    show = meta.get("show") or {}
+    items = show.get("items") or []
+    return bool(items)
+
+def read_cli_reply(stream):
+    """Read the next MJAI JSON object, ignoring non-protocol CLI output."""
+    while True:
+        line = stream.readline()
+        if not line:
+            raise RuntimeError("Mikiri CLI exited without a reply")
+        try:
+            value = json.loads(line)
+        except json.JSONDecodeError:
+            print(f"[mikiri-adapter] ignored CLI output: {line.rstrip()}", file=sys.stderr)
+            continue
+        # In --analyze mode Mikiri emits a SessionStepResult (acted/reply/top_k),
+        # not a bare MJAI event. Accept both that payload and direct MJAI replies;
+        # otherwise a valid analysis result is skipped and the reader waits for EOF.
+        if isinstance(value, dict) and (
+            isinstance(value.get("type"), str)
+            or (
+                isinstance(value.get("acted"), bool)
+                and ("reply" in value or "top_k" in value)
+            )
+        ):
+            return value
+        print(f"[mikiri-adapter] ignored non-protocol CLI output: {line.rstrip()}", file=sys.stderr)
+
 
 def main():
     try:
@@ -89,7 +140,7 @@ def main():
             [cli_executable, "--model", model, "--seat", str(seat), "--bot", bot_id,
              "--analyze", "--top-k", "1"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=None,
-            text=True, encoding="utf-8", bufsize=1,
+            text=True, encoding="utf-8", errors="replace", bufsize=1,
         )
         current_seat, current_model = seat, model
 
@@ -98,10 +149,7 @@ def main():
             return {"type": "none"}
         proc.stdin.write(json.dumps(event, separators=(",", ":")) + "\n")
         proc.stdin.flush()
-        line = proc.stdout.readline()
-        if not line:
-            raise RuntimeError("Mikiri CLI exited without a reply")
-        return to_backend_reply(json.loads(line))
+        return to_backend_reply(read_cli_reply(proc.stdout))
 
     for line in sys.stdin:
         try:
@@ -128,14 +176,17 @@ def main():
                 if proc is None:
                     continue
                 reply = send_event(event)
-                if reply.get("type") != "none":
+                if reply.get("type") != "none" or has_hud_recommendation(reply):
                     answer = reply
                 if kind == "end_game":
                     stop()
                     pending_start = None
             print(json.dumps(answer, separators=(",", ":")), flush=True)
         except Exception as exc:
-            print(f"[mikiri-adapter] {exc}", file=sys.stderr)
+            exit_code = proc.poll() if proc is not None else None
+            print(f"[mikiri-adapter] {type(exc).__name__}: {exc}; Mikiri CLI exit code={exit_code}", file=sys.stderr)
+            import traceback
+            traceback.print_exc(file=sys.stderr)
             stop()
             pending_start = None
             print('{"type":"none"}', flush=True)

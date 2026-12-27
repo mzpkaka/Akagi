@@ -29,6 +29,8 @@ export type BotResponse = MjaiEvent & { meta?: Record<string, unknown> }
 export type ShowItem = {
   /** Primary text on the row. */
   label?: string
+  /** Display names of models supporting this recommendation. */
+  models?: string[]
   /** mjai tile strings; converted to mahgen via `mjaiToMahgen`. */
   pais?: string[]
   /** Raw mahgen DSL string. Wins over `pais` if both are set. */

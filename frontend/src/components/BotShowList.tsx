@@ -20,6 +20,12 @@ import type { ShowItem } from '@/types'
 //   drags the window taller. (Width-driven sizing here left a dead band under
 //   the last row and tiles too small to read at a glance.)
 
+const MODEL_DOT_COLORS: Record<string, string> = {
+  Mortal: '#3b82f6',
+  Prism: '#22c55e',
+  Miai: '#f97316',
+}
+
 type Props = {
   items: ShowItem[]
   /** `tile` variant only: the list element whose width drives tile sizing. */
@@ -34,7 +40,7 @@ export function BotShowList({ items, containerRef, variant = 'tile', className }
   return (
     <ol
       ref={containerRef}
-      className={cn('flex flex-col gap-1', overlay && 'h-full', className)}
+      className={cn('flex flex-col gap-1', overlay && 'min-h-full', className)}
     >
       {items.map((it, i) => {
         const seq = it.tiles ?? (it.pais ? mjaiToMahgen(it.pais) : '')
@@ -42,11 +48,11 @@ export function BotShowList({ items, containerRef, variant = 'tile', className }
           <li
             key={i}
             className={cn(
-              'flex items-center gap-2 overflow-hidden rounded-md border border-border px-2',
+              'flex gap-2 rounded-md border border-border px-2',
               // flex-1 + min-h-0: the row's height comes from the window, not
               // from the tile inside it — which is what stops the tile's own
               // growth from feeding back into the measurement.
-              overlay ? 'min-h-0 flex-1' : 'py-1.5',
+              overlay ? 'shrink-0 items-start py-2' : 'items-center overflow-hidden py-1.5',
             )}
             style={{
               backgroundColor: hexToRgba(it.color, 0.1),
@@ -54,6 +60,21 @@ export function BotShowList({ items, containerRef, variant = 'tile', className }
               borderLeftWidth: it.color ? 3 : undefined,
             }}
           >
+            {it.models && it.models.length > 0 && (
+              <div className="flex shrink-0 items-center gap-1">
+                {it.models.map((model) => (
+                  <span
+                    key={model}
+                    title={model}
+                    aria-label={model}
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+                    style={{ backgroundColor: MODEL_DOT_COLORS[model] ?? '#9ca3af' }}
+                  >
+                    {model === 'Mortal' ? 'M' : model === 'Prism' ? 'P' : model === 'Miai' ? 'A' : model.slice(0, 1).toUpperCase()}
+                  </span>
+                ))}
+              </div>
+            )}
             {seq && (
               <Mahgen
                 seq={seq}
@@ -65,10 +86,10 @@ export function BotShowList({ items, containerRef, variant = 'tile', className }
             )}
             <div className="flex min-w-0 flex-1 flex-col">
               {it.label && (
-                <span className="truncate text-sm text-foreground">{it.label}</span>
+                <span className={cn("text-sm text-foreground", overlay ? "whitespace-pre-wrap break-words" : "truncate")}>{it.label}</span>
               )}
               {it.note && (
-                <span className="truncate text-[10px] text-muted-foreground">{it.note}</span>
+                <span className={cn("text-[10px] text-muted-foreground", overlay ? "whitespace-pre-wrap break-words leading-snug" : "truncate")}>{it.note}</span>
               )}
             </div>
             {it.value && (
