@@ -101,16 +101,16 @@ def command_for(name: str, players: int) -> str:
         if not CONFIG.get("epsilon_local_selfplay", False):
             return ""
         return configured or _default_epsilon_command(players)
+    if name == "PxR":
+        if players != 4:
+            return ""
+        return configured or _default_pxr_command()
     if configured:
         return configured
     if name == "Mortal":
         return _default_mortal_command(players)
     if name == "Mikiri":
-        return f'"{sys.executable}" "{BOT_DIR / "mikiri_adapter.py"}'
-    if name == "PxR":
-        if players != 4:
-            return ""
-        return configured or _default_pxr_command()
+        return f'"{sys.executable}" "{BOT_DIR / "mikiri_adapter.py"}"'
     return ""
 
 
@@ -404,9 +404,10 @@ def player_count(events: list[dict], current: int) -> int:
     return players
 
 
-def analysis_reply(replies: dict[str, dict | None]) -> dict:
+def analysis_reply(replies: dict[str, dict | None], players: int = 4) -> dict:
     """Build a HUD-only response; never return a model action to Akagi."""
-    model_rows = [hud_row(name, replies.get(name)) for name in NAMES]
+    names = (name for name in NAMES if not (name == "PxR" and players == 3))
+    model_rows = [hud_row(name, replies.get(name)) for name in names]
     return {
         "type": "none",
         "meta": {
@@ -461,7 +462,7 @@ def main() -> None:
                     print(f"[ensemble] {name} failed: {exc}", file=sys.stderr)
                     replies[name] = None
 
-            print(json.dumps(analysis_reply(replies), separators=(",", ":")), flush=True)
+            print(json.dumps(analysis_reply(replies, players), separators=(",", ":")), flush=True)
             if any(event.get("type") == "end_game" for event in events):
                 break
     finally:
