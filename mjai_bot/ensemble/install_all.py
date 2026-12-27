@@ -141,12 +141,17 @@ def main() -> int:
     else:
         print("\n[3/3] Skipping Epsilon: official release JNI is currently verified on Windows x64 only.")
 
+    print("\n[4/4] Installing PxR in its separate Python environment...")
+    run("install_pxr.py", env=env)
+
     print("\nInstallation complete.")
     print(f"  Mortal weights/runtime: {ROOT / 'backends'}")
     print(f"  Mikiri runtime/weights: {ROOT / 'models' / 'mikiri'}")
     print("The Ensemble bot auto-discovers these files; no backend command paths are required.")
     print(f"  Epsilon runtime/models: {ROOT / 'models' / 'epsilon'}")
     print("Epsilon is available only for local self-play analysis; enable its bot setting to use it.")
+    print(f"  PxR runtime: {ROOT / 'models' / 'pxr' / 'runtime'} (or the detected pxr-mahjong Conda environment)")
+    print("PxR weights are downloaded to the user cache on first use and are not bundled.")
     return 0
 
 
