@@ -7,6 +7,23 @@ def load_config():
     p = os.environ.get("AKAGI_BOT_CONFIG")
     return json.loads(Path(p).read_text(encoding="utf-8")) if p else {}
 
+
+def sanitize_json_value(value):
+    """Replace isolated UTF-16 surrogate code points before sending JSON to Mikiri."""
+    if isinstance(value, str):
+        return "".join(
+            "\ufffd" if 0xD800 <= ord(char) <= 0xDFFF else char
+            for char in value
+        )
+    if isinstance(value, list):
+        return [sanitize_json_value(item) for item in value]
+    if isinstance(value, dict):
+        return {
+            sanitize_json_value(key): sanitize_json_value(item)
+            for key, item in value.items()
+        }
+    return value
+
 def to_backend_reply(result):
     # A missing decision is not a recommendation.
     if not result.get("acted") or not result.get("reply"):
@@ -147,7 +164,8 @@ def main():
     def send_event(event):
         if proc is None:
             return {"type": "none"}
-        proc.stdin.write(json.dumps(event, separators=(",", ":")) + "\n")
+        safe_event = sanitize_json_value(event)
+        proc.stdin.write(json.dumps(safe_event, separators=(",", ":")) + "\n")
         proc.stdin.flush()
         return to_backend_reply(read_cli_reply(proc.stdout))
 
