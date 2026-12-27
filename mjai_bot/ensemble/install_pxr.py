@@ -49,7 +49,7 @@ def main() -> int:
             if not uv:
                 raise RuntimeError("uv is required to create the isolated PxR Python environment.")
             LOCAL_ENV.parent.mkdir(parents=True, exist_ok=True)
-            subprocess.run([uv, "venv", "--python", "3.12", str(LOCAL_ENV)], cwd=ROOT, check=True)
+            subprocess.run([uv, "venv", "--seed", "--python", "3.12", str(LOCAL_ENV)], cwd=ROOT, check=True)
 
     version = subprocess.check_output(
         [str(python), "-c", "import sys; print('.'.join(map(str, sys.version_info[:3])))"],
