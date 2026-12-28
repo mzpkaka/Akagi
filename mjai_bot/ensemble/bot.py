@@ -32,6 +32,8 @@ LOCKS = {name: threading.Lock() for name in NAMES}
 PROCESSES: dict[str, subprocess.Popen[str] | None] = {name: None for name in NAMES}
 PROCESS_COMMANDS: dict[str, str | None] = {name: None for name in NAMES}
 
+# Mortal may need extra time for its first Python/model initialization.
+MORTAL_STARTUP_TIMEOUT_SECONDS = 12.0
 # Prism may need extra time for its first JVM/model initialization.
 EPSILON_STARTUP_TIMEOUT_SECONDS = 12.0
 PXR_STARTUP_TIMEOUT_SECONDS = 300.0
@@ -263,7 +265,9 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
             proc.stdin.write(json.dumps(events, separators=(",", ":")) + "\n")
             proc.stdin.flush()
             timeout = (
-                EPSILON_STARTUP_TIMEOUT_SECONDS
+                MORTAL_STARTUP_TIMEOUT_SECONDS
+                if name == "Mortal" and new_process
+                else EPSILON_STARTUP_TIMEOUT_SECONDS
                 if name == "Epsilon-Prism v2" and new_process
                 else PXR_STARTUP_TIMEOUT_SECONDS
                 if name == "PxR" and new_process
