@@ -426,11 +426,15 @@ def merge_hud_rows(rows: list[dict]) -> list[dict]:
             positions[key] = len(merged)
             merged.append(dict(row))
 
-    # Rank by model agreement; prefer Miai when agreement counts tie.
+    # Rank by model agreement; break ties in PxR > Prism > Miai > Mortal order.
+    priority = {"PxR": 0, "Prism": 1, "Miai": 2, "Mortal": 3}
     merged.sort(
         key=lambda item: (
             -len(item.get("models", [])),
-            0 if "Miai" in item.get("models", []) else 1,
+            min(
+                (priority.get(model, 4) for model in item.get("models", [])),
+                default=4,
+            ),
         )
     )
     return merged
