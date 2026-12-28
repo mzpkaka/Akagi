@@ -1,18 +1,18 @@
-"""Install PxR into an isolated Python 3.12+ environment.
+"""Install PxR into an isolated Python environment.
 
-The published weights are not installed or bundled here; pxr_mahjong downloads
-its licensed checkpoint into the user's cache on first model load.
+On Windows, Akagi ships CPython 3.12 wheels for the native PxR and yamawake
+extensions. Those packages must never fall back to source builds on user PCs.
 """
 from __future__ import annotations
 
 import os
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 LOCAL_ENV = ROOT / "models" / "pxr" / "runtime" / ".venv"
+WHEELHOUSE = ROOT / "wheelhouse" / "pxr"
 
 
 def configured_python() -> Path | None:
@@ -40,6 +40,10 @@ def local_python() -> Path:
     return LOCAL_ENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
+def run(command: list[str], *, cwd: Path = ROOT) -> None:
+    subprocess.run(command, cwd=cwd, check=True)
+
+
 def main() -> int:
     python = configured_python()
     if python is None:
@@ -49,7 +53,7 @@ def main() -> int:
             if not uv:
                 raise RuntimeError("uv is required to create the isolated PxR Python environment.")
             LOCAL_ENV.parent.mkdir(parents=True, exist_ok=True)
-            subprocess.run([uv, "venv", "--seed", "--python", "3.12", str(LOCAL_ENV)], cwd=ROOT, check=True)
+            run([uv, "venv", "--seed", "--python", "3.12", str(LOCAL_ENV)])
 
     version = subprocess.check_output(
         [str(python), "-c", "import sys; print('.'.join(map(str, sys.version_info[:3])))"],
@@ -58,9 +62,14 @@ def main() -> int:
     major_minor = tuple(int(part) for part in version.split(".")[:2])
     if major_minor < (3, 12):
         raise RuntimeError(f"PxR requires Python 3.12 or later; selected interpreter is {version}: {python}")
+    if os.name == "nt" and major_minor != (3, 12):
+        raise RuntimeError(
+            f"Akagi's bundled Windows PxR wheels require CPython 3.12; "
+            f"selected interpreter is {version}: {python}"
+        )
 
     probe = subprocess.run(
-        [str(python), "-c", "import pxr_mahjong"],
+        [str(python), "-c", "import pxr_mahjong, yamawake"],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
@@ -68,20 +77,29 @@ def main() -> int:
         print(f"PxR is already installed: {python}")
         return 0
 
-    print(f"Installing pxr-mahjong into {python} (this may compile its Rust extension on Windows)...")
-    subprocess.run(
-        [
-            str(python), "-m", "pip", "install",
-            "pxr-mahjong",
-            "-f", "https://shintarominami.github.io/pxr-mahjong",
-        ],
-        cwd=ROOT,
-        check=True,
-    )
-    subprocess.run(
-        [str(python), "-c", "import pxr_mahjong; print('PxR module:', pxr_mahjong.__file__)"],
-        check=True,
-    )
+    command = [str(python), "-m", "pip", "install"]
+    if os.name == "nt":
+        wheels = sorted(WHEELHOUSE.glob("*.whl"))
+        yamawake = [p for p in wheels if p.name.startswith("yamawake-0.21.1-cp312-cp312-win_amd64")]
+        pxr = [p for p in wheels if p.name.startswith("pxr_mahjong-1.0.1-cp312-cp312-win_amd64")]
+        if not yamawake or not pxr:
+            raise RuntimeError(
+                "The bundled Windows PxR wheels are missing or incompatible. "
+                f"Expected yamawake 0.21.1 and pxr-mahjong 1.0.1 for CPython 3.12 win_amd64 in: {WHEELHOUSE}. "
+                "This installer will not compile Rust extensions on the user's PC."
+            )
+        command.extend([
+            f"--find-links={WHEELHOUSE}",
+            "--only-binary=yamawake,pxr-mahjong",
+        ])
+
+    command.extend([
+        "pxr-mahjong",
+        "-f", "https://shintarominami.github.io/pxr-mahjong",
+    ])
+    print(f"Installing pxr-mahjong into {python}...")
+    run(command)
+    run([str(python), "-c", "import pxr_mahjong, yamawake; print('PxR module:', pxr_mahjong.__file__); print('Yamawake module:', yamawake.__file__)"])
     print("PxR runtime installed. The model weights will download to the user cache on first use.")
     return 0
 

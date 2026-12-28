@@ -153,6 +153,17 @@ jobs:
           UV_VERSION: ${{ env.UV_VERSION }}
         run: bash scripts/fetch-runtime.sh "${{ matrix.target }}"
 
+      - name: Set up Python for PxR wheel build
+        if: runner.os == 'Windows'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: "x64"
+
+      - name: Build bundled PxR Windows wheels
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/build-pxr-windows-wheels.ps1
       # `--no-bundle` skips the (now empty) installer phase. We keep
       # `cargo tauri build` (vs. plain `cargo build`) so the
       # `beforeBuildCommand` in tauri.conf.json — `npm ci && npm run

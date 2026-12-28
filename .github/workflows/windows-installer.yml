@@ -63,6 +63,15 @@ jobs:
           UV_VERSION: "0.11.8"
         run: bash scripts/fetch-runtime.sh x86_64-pc-windows-msvc
 
+      - name: Set up Python for PxR wheel build
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: "x64"
+
+      - name: Build bundled PxR Windows wheels
+        shell: pwsh
+        run: ./scripts/build-pxr-windows-wheels.ps1
       - name: Build Akagi
         shell: pwsh
         env:
