@@ -46,7 +46,21 @@ export type ShowItem = {
 export type ShowMeta = {
   /** Optional title; falls back to the tile's default title. */
   title?: string
+  /** Original model recommendations, merged by identical top-1 action. */
   items: ShowItem[]
+  /** Independent algorithm-selected recommendation. */
+  algorithm?: ShowItem | null
+  /** Per-model agreement with the majority algorithm during the current hanchan. */
+  consistency?: { model: string; match: number; total: number; value: string }[]
+  /** Independent recommendation that minimizes overall model agreement. */
+  low_algorithm?: ShowItem | null
+  /** Per-model agreement with the low-consistency recommendation. */
+  low_consistency?: {
+    models: { model: string; match: number; total: number; value: string }[]
+    overall: string
+    spread: string
+    target: string
+  }
 }
 
 export type BotStatus =

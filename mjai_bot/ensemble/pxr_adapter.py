@@ -102,9 +102,41 @@ def act_with_events(player, obs, events: list[dict]) -> dict:
             event_lines.append(
                 json.dumps(event, ensure_ascii=False, separators=(",", ":"))
             )
+    # Use the selected legal action's tile directly for riichi.
     action = player._act([(0, obs.player_id, obs, event_lines)])[0]
+
     result = action.to_mjai()
     result = dict(json.loads(result) if isinstance(result, str) else result)
+
+    if int(action.action_type) == int(__import__("riichienv").ActionType.RIICHI):
+        if action.tile is not None:
+            from pxr_mahjong.game.tiles import kind_name
+
+            tile_id = int(action.tile)
+            result["type"] = "reach_dahai"
+            tile_name = kind_name(
+                tile_id // 4,
+                tile_id in (16, 52, 88),
+            )
+            result["pai"] = {
+                "E": "1z", "S": "2z", "W": "3z", "N": "4z",
+                "P": "5z", "F": "6z", "C": "7z",
+            }.get(tile_name, tile_name)
+        else:
+            print(
+                "[pxr-adapter] RIICHI action has no declaration tile",
+                file=sys.stderr,
+                flush=True,
+            )
+
+    print(
+        f"[pxr-adapter] decision action_type={int(action.action_type)} "
+        f"tile={action.tile!r} result_type={result.get('type')} "
+        f"pai={result.get('pai')!r}",
+        file=sys.stderr,
+        flush=True,
+    )
+
     result.setdefault("actor", obs.player_id)
     if result.get("type") == "dahai":
         result["tsumogiri"] = (
@@ -188,6 +220,13 @@ def main() -> None:
                     pending_events.extend(event for event in current_log[last_log_len:] if event.get("type") != "start_game")
                     last_log_len = len(current_log)
 
+                print(
+                    f"[pxr-adapter] obs-check kind={kind!r} "
+                    f"obs_none={obs is None} env_active={env is not None} "
+                    f"history_len={len(pending_events)}",
+                    file=sys.stderr,
+                    flush=True,
+                )
                 if obs is not None:
                     history = list(pending_events)
                     suggestion = act_with_events(player, obs, history)

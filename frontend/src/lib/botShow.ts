@@ -19,8 +19,12 @@ export function pickShow(meta: unknown): ShowMeta | null {
   if (!meta || typeof meta !== 'object') return null
   const show = (meta as Record<string, unknown>).show
   if (!show || typeof show !== 'object') return null
-  const items = (show as Record<string, unknown>).items
-  if (!Array.isArray(items) || items.length === 0) return null
+  const data = show as Record<string, unknown>
+  const items = data.items
+  if (!Array.isArray(items)) return null
+  const hasAlgorithm = Boolean(data.algorithm && typeof data.algorithm === 'object')
+  const hasConsistency = Array.isArray(data.consistency) && data.consistency.length > 0
+  if (items.length === 0 && !hasAlgorithm && !hasConsistency) return null
   return show as ShowMeta
 }
 

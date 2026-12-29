@@ -37,8 +37,29 @@ class PxrAdapterTests(unittest.TestCase):
         self.assertEqual(item["label"], "Skip")
         self.assertEqual(item["note"], "Pass")
 
+    def test_riichi_action_preserves_declaration_tile(self):
+        class Action:
+            action_type = 5
+            tile = 132
+
+            def to_mjai(self):
+                return '{"actor":1,"type":"reach"}'
+
+        class Player:
+            def _act(self, turns):
+                return [Action()]
+
+        class Obs:
+            player_id = 1
+            drawn_tile = None
+
+        result = MODULE.act_with_events(Player(), Obs(), [])
+        self.assertEqual(result["type"], "reach_dahai")
+        self.assertEqual(result["pai"], "7z")
+
     def test_act_with_events_preserves_mjai_json_lines(self):
         class Action:
+            action_type = 0
             tile = None
 
             def to_mjai(self):
@@ -66,6 +87,7 @@ class PxrAdapterTests(unittest.TestCase):
 
     def test_act_with_events_unwraps_double_encoded_json_line(self):
         class Action:
+            action_type = 0
             tile = None
 
             def to_mjai(self):
@@ -90,6 +112,7 @@ class PxrAdapterTests(unittest.TestCase):
 
     def test_act_with_events_encodes_dict_events_once(self):
         class Action:
+            action_type = 0
             tile = None
 
             def to_mjai(self):

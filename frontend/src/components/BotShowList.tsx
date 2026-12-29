@@ -68,7 +68,7 @@ export function BotShowList({ items, containerRef, variant = 'tile', className }
                     key={model}
                     title={model}
                     aria-label={model}
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
                     style={{ backgroundColor: MODEL_DOT_COLORS[model] ?? '#9ca3af' }}
                   >
                     {model === 'Mortal' ? 'M' : model === 'Prism' ? 'P' : model === 'Miai' ? 'A' : model === 'PxR' ? 'X' : model.slice(0, 1).toUpperCase()}
@@ -87,17 +87,17 @@ export function BotShowList({ items, containerRef, variant = 'tile', className }
             )}
             <div className="flex min-w-0 flex-1 flex-col">
               {it.label && (
-                <span className={cn("text-sm text-foreground", overlay ? "whitespace-pre-wrap break-words" : "truncate")}>{it.label}</span>
+                <span className={cn("font-semibold text-foreground", overlay ? "text-lg whitespace-pre-wrap break-words" : "text-base truncate")}>{it.label}</span>
               )}
               {it.note && (
-                <span className={cn("text-[10px] text-muted-foreground", overlay ? "whitespace-pre-wrap break-words leading-snug" : "truncate")}>{it.note}</span>
+                <span className={cn("text-xs text-muted-foreground", overlay ? "whitespace-pre-wrap break-words leading-snug" : "truncate")}>{it.note}</span>
               )}
             </div>
             {it.value && (
               <span
                 className={cn(
                   'font-mono tabular-nums text-foreground/90',
-                  overlay ? 'text-sm' : 'text-xs',
+                  overlay ? 'text-base font-semibold' : 'text-sm font-semibold',
                 )}
               >
                 {it.value}

@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { BotShowList } from '@/components/BotShowList'
@@ -123,11 +123,66 @@ export function Overlay() {
             a flex child refuses to shrink below its content, the rows never get
             a height to split, and the list collapses to hugging its content. */}
         <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5">
-          {items.length === 0 ? (
-            <span className="px-1 text-xs text-muted-foreground">{t('overlay.empty')}</span>
-          ) : (
-            <BotShowList items={items} variant="overlay" />
-          )}
+          <div className="flex flex-col gap-2">
+            {items.length === 0 ? (
+              <span className="px-1 text-xs text-muted-foreground">{t('overlay.empty')}</span>
+            ) : (
+              <BotShowList items={items} variant="overlay" />
+            )}
+
+            {show?.algorithm && (
+              <section className="flex flex-col gap-1 border-t border-border pt-2">
+                <span className="px-1 text-xs font-semibold text-foreground">算法推荐</span>
+                <BotShowList items={[show.algorithm]} variant="overlay" />
+              </section>
+            )}
+
+                        {show?.low_algorithm && (
+              <section className="flex flex-col gap-1 border-t border-border pt-2">
+                <span className="px-1 text-xs font-semibold text-foreground">{"\u4f4e\u4e00\u81f4\u7387\u63a8\u8350"}</span>
+                <BotShowList items={[show.low_algorithm]} variant="overlay" />
+              </section>
+            )}
+
+            {show?.low_consistency && (
+              <section className="flex flex-col gap-1 border-t border-border pt-2">
+                <span className="px-1 text-xs font-semibold text-foreground">{"\u4f4e\u4e00\u81f4\u7387\u7edf\u8ba1"}</span>
+                <div className="flex flex-wrap gap-1.5 px-1 text-xs">
+                  <div className="rounded-md bg-muted/60 px-2 py-1">
+                    <span className="text-muted-foreground">{"\u603b\u4f53\u4e00\u81f4\u7387 "}</span>
+                    <span className="font-mono font-semibold tabular-nums text-foreground">{show.low_consistency.overall}</span>
+                    <span className="text-muted-foreground">{" / \u76ee\u6807 "}{show.low_consistency.target}</span>
+                  </div>
+                  <div className="rounded-md bg-muted/60 px-2 py-1">
+                    <span className="text-muted-foreground">{"\u5747\u8861\u5dee\u8ddd "}</span>
+                    <span className="font-mono font-semibold tabular-nums text-foreground">{show.low_consistency.spread}</span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5 px-1">
+                  {show.low_consistency.models.map((stat) => (
+                    <div key={stat.model} className="flex items-center gap-1 rounded-md bg-muted/60 px-2 py-1 text-xs">
+                      <span className="font-medium text-foreground">{stat.model}</span>
+                      <span className="font-mono tabular-nums text-muted-foreground">{stat.value}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+{show?.consistency && show.consistency.length > 0 && (
+              <section className="flex flex-col gap-1 border-t border-border pt-2">
+                <span className="px-1 text-xs font-semibold text-foreground">当前半庄一致率</span>
+                <div className="flex flex-wrap gap-1.5 px-1">
+                  {show.consistency.map((stat) => (
+                    <div key={stat.model} className="flex items-center gap-1 rounded-md bg-muted/60 px-2 py-1 text-xs">
+                      <span className="font-medium text-foreground">{stat.model}</span>
+                      <span className="font-mono tabular-nums text-muted-foreground">{stat.value}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
         </div>
       </div>
     </div>

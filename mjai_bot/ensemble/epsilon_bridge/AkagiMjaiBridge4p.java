@@ -4,6 +4,7 @@ import com.epsilon.client.riichi.MjaiRoundState;
 import com.epsilon.core.Action;
 import com.epsilon.core.GameState;
 import com.epsilon.core.Hand;
+import com.epsilon.core.Meld;
 import com.epsilon.core.PublicObservation;
 import com.epsilon.core.Tile;
 import com.epsilon.core.TurnEvent;
@@ -191,7 +192,7 @@ public final class AkagiMjaiBridge4p {
         float selected = values == null ? probabilities[best] : values[best];
         if (current > selected) best = i;
       }
-      return format(legal.get(best), probabilities[best], state.getTurnEvent());
+      return format(legal.get(best), probabilities[best], state.getTurnEvent(), state.hand(seat));
     } catch (java.util.concurrent.TimeoutException failure) {
       System.err.println("[epsilon-4p] timed out waiting for Prism policy");
       return none();
@@ -205,7 +206,7 @@ public final class AkagiMjaiBridge4p {
     }
   }
 
-  private JsonObject format(Action action, float probability, TurnEvent turnEvent) {
+  private JsonObject format(Action action, float probability, TurnEvent turnEvent, Hand hand) {
     String type = wireType(action.type());
     JsonObject response = new JsonObject();
     response.addProperty("type", type);
@@ -214,11 +215,11 @@ public final class AkagiMjaiBridge4p {
     show.addProperty("title", "Epsilon-Prism v760 - Top 1");
     JsonArray items = new JsonArray();
     JsonObject item = new JsonObject();
-    item.addProperty("label", label(action, turnEvent));
+    item.addProperty("label", label(action, turnEvent, hand));
     item.addProperty("value", String.format(Locale.ROOT, "%.1f%%", probability * 100.0));
     item.addProperty("prob", probability);
     item.addProperty("type", type);
-    JsonArray tiles = tilesFor(action, turnEvent);
+    JsonArray tiles = tilesFor(action, turnEvent, hand);
     if (!tiles.isEmpty()) item.add("pais", tiles);
     if (turnEvent instanceof TurnEvent.ResponseSource source
         && (action.type().isCall() || action.type() == Action.Type.RON_AGARI)) {
@@ -232,7 +233,7 @@ public final class AkagiMjaiBridge4p {
     return response;
   }
 
-  private JsonArray tilesFor(Action action, TurnEvent turnEvent) {
+  private JsonArray tilesFor(Action action, TurnEvent turnEvent, Hand hand) {
     JsonArray result = new JsonArray();
     TurnEvent.ResponseSource source =
         turnEvent instanceof TurnEvent.ResponseSource value ? value : null;
@@ -254,11 +255,31 @@ public final class AkagiMjaiBridge4p {
             + (action.usesAkaTileFromHand() ? 1 : 0);
         for (int i = 0; i < 3; i++) result.add(tile(type, redCopies-- > 0));
       }
-      case DAIMINKAN, ANKAN -> {
+      case DAIMINKAN -> {
         int type = action.tileType();
-        for (int i = 0; i < 4; i++) result.add(tile(type, i == 0 && Tile.canBeAka(type)));
+        int redCopies = (source != null && source.isAkaTile() ? 1 : 0)
+            + (hand.hasAkaTile(type) ? 1 : 0);
+        for (int i = 0; i < 4; i++) result.add(tile(type, redCopies-- > 0));
       }
-      case KAKAN -> result.add(tile(action.tileType(), false));
+      case ANKAN -> {
+        int type = action.tileType();
+        boolean red = hand.hasAkaTile(type);
+        for (int i = 0; i < 4; i++) result.add(tile(type, red && i == 0));
+      }
+      case KAKAN -> {
+        int type = action.tileType();
+        Meld pon = null;
+        for (int i = 0; i < hand.meldCount(); i++) {
+          Meld candidate = hand.meld(i);
+          if (candidate.type() == Meld.Type.PON && candidate.baseTileType() == type) {
+            pon = candidate;
+            break;
+          }
+        }
+        boolean oldRed = pon != null && pon.containsAkaTile();
+        for (int i = 0; i < 3; i++) result.add(tile(type, oldRed && i == 0));
+        result.add(tile(type, hand.hasAkaTile(type)));
+      }
       case RON_AGARI -> {
         if (source != null) result.add(tile(source.tileType(), source.isAkaTile()));
       }
@@ -267,18 +288,18 @@ public final class AkagiMjaiBridge4p {
     return result;
   }
 
-  private String label(Action action, TurnEvent turnEvent) {
+  private String label(Action action, TurnEvent turnEvent, Hand hand) {
     String tile = action.tileType() >= 0 ? tile(action.tileType(), action.usesAkaTileFromHand()) : "";
     return switch (action.type()) {
       case DAHAI -> "Discard " + tile;
       case RIICHI_DAHAI -> "Riichi - discard " + tile;
       case TSUMO_AGARI -> "Tsumo";
       case RON_AGARI -> "Ron";
-      case CHI -> "Chi " + String.join(" ", strings(tilesFor(action, turnEvent)));
+      case CHI -> "Chi " + String.join(" ", strings(tilesFor(action, turnEvent, hand)));
       case PON -> "Pon " + tile;
-      case DAIMINKAN -> "Open kan " + tile;
-      case ANKAN -> "Closed kan " + tile;
-      case KAKAN -> "Added kan " + tile;
+      case DAIMINKAN -> "Open kan " + String.join(" ", strings(tilesFor(action, turnEvent, hand)));
+      case ANKAN -> "Closed kan " + String.join(" ", strings(tilesFor(action, turnEvent, hand)));
+      case KAKAN -> "Added kan " + String.join(" ", strings(tilesFor(action, turnEvent, hand)));
       case PASS -> "Pass";
       case KYUSHU_KYUHAI -> "Nine terminals";
     };

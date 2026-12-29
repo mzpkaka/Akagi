@@ -66,3 +66,6 @@ native_bot/out/
 
 # ZCode session artifacts
 .zcode/
+
+# Local Mortal model weights
+mjai_bot/ensemble/backends/mortal-4p/mortal.pth
