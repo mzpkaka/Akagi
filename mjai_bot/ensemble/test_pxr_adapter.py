@@ -57,6 +57,22 @@ class PxrAdapterTests(unittest.TestCase):
         self.assertEqual(result["type"], "reach_dahai")
         self.assertEqual(result["pai"], "7z")
 
+    def test_decision_events_keeps_ankan_and_rinshan_tsumo_in_same_delta(self):
+        class Obs:
+            player_id = 0
+            drawn_tile = 21
+
+            def new_events(self):
+                return [
+                    '{"type":"ankan","actor":0,"consumed":["3s","3s","3s","3s"]}',
+                    '{"type":"tsumo","actor":0,"pai":"6p"}',
+                ]
+
+        events = MODULE.decision_events(Obs())
+        self.assertEqual(len(events), 2)
+        self.assertIn('"type":"ankan"', events[0])
+        self.assertIn('"type":"tsumo"', events[1])
+
     def test_act_with_events_preserves_mjai_json_lines(self):
         class Action:
             action_type = 0
