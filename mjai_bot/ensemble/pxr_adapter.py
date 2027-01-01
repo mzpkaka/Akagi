@@ -53,7 +53,13 @@ def format_suggestion(action: dict) -> dict:
     kind = str(action.get("type") or "none")
     pai = action.get("pai")
     consumed = action.get("consumed") or []
-    tiles = ([str(pai)] if pai else []) + [str(tile) for tile in consumed]
+    # RiichiEnv's Ankan MJAI action carries the kan kind in both `pai`
+    # and all four `consumed` tiles; show the physical four only once.
+    tiles = (
+        [str(tile) for tile in consumed]
+        if kind == "ankan"
+        else ([str(pai)] if pai else []) + [str(tile) for tile in consumed]
+    )
 
     if kind == "none":
         label, note = "Skip", "Pass"
