@@ -60,7 +60,7 @@ class PxrAdapterTests(unittest.TestCase):
     def test_decision_events_keeps_ankan_and_rinshan_tsumo_in_same_delta(self):
         class Obs:
             player_id = 0
-            drawn_tile = 21
+            drawn_tile = 56
 
             def new_events(self):
                 return [
