@@ -53,7 +53,13 @@ def format_suggestion(action: dict) -> dict:
     kind = str(action.get("type") or "none")
     pai = action.get("pai")
     consumed = action.get("consumed") or []
-    tiles = ([str(pai)] if pai else []) + [str(tile) for tile in consumed]
+    # RiichiEnv's Ankan MJAI action carries the kan kind in both `pai`
+    # and all four `consumed` tiles; show the physical four only once.
+    tiles = (
+        [str(tile) for tile in consumed]
+        if kind == "ankan"
+        else ([str(pai)] if pai else []) + [str(tile) for tile in consumed]
+    )
 
     if kind == "none":
         label, note = "Skip", "Pass"
@@ -80,6 +86,11 @@ def format_suggestion(action: dict) -> dict:
         "type": "none",
         "meta": {"show": {"title": "PxR · top 1", "items": [row]}},
     }
+
+
+def decision_events(obs):
+    """Return this seat's complete MJAI delta from the observation itself."""
+    return obs.new_events()
 
 
 def act_with_events(player, obs, events: list[dict]) -> dict:
@@ -156,8 +167,6 @@ def main() -> None:
     env = None
     seat = None
     player_count = 4
-    pending_events = []
-    last_log_len = 0
     device = str(cfg.get("pxr_device") or "auto").strip().lower()
     if device == "auto":
         device = None
@@ -193,8 +202,6 @@ def main() -> None:
                         game_mode="4p-red-half",
                         rule=GameRule.default_tenhou(),
                     )
-                    pending_events.clear()
-                    last_log_len = 0
                     # Akagi emits an integer seat id; riichienv expects a string here.
                     event = dict(event)
                     event["id"] = str(event.get("id", 0))
@@ -204,33 +211,30 @@ def main() -> None:
                         env.observe_event(event, seat)
                     env = None
                     seat = None
-                    pending_events.clear()
-                    last_log_len = 0
                     continue
                 elif env is not None and seat is not None and player_count == 4:
                     obs = env.observe_event(event, seat)
                 else:
                     continue
 
-                if env is not None:
-                    current_log = env.mjai_log
-                    if len(current_log) < last_log_len:
-                        pending_events.clear()
-                        last_log_len = 0
-                    pending_events.extend(event for event in current_log[last_log_len:] if event.get("type") != "start_game")
-                    last_log_len = len(current_log)
-
                 print(
                     f"[pxr-adapter] obs-check kind={kind!r} "
-                    f"obs_none={obs is None} env_active={env is not None} "
-                    f"history_len={len(pending_events)}",
+                    f"obs_none={obs is None} env_active={env is not None}",
                     file=sys.stderr,
                     flush=True,
                 )
                 if obs is not None:
-                    history = list(pending_events)
+                    # PxR expects this seat's complete event delta since its previous decision.
+                    # RiichiEnv's global mjai_log is not the observation-lane contract and can
+                    # split an ankan from its following rinshan tsumo.
+                    history = decision_events(obs)
+                    print(
+                        f"[pxr-adapter] decision-events={len(history)} "
+                        f"drawn_tile={obs.drawn_tile!r}",
+                        file=sys.stderr,
+                        flush=True,
+                    )
                     suggestion = act_with_events(player, obs, history)
-                    pending_events.clear()
                     answer = format_suggestion(suggestion)
 
             print(json.dumps(answer, ensure_ascii=False, separators=(",", ":")), flush=True)
@@ -243,8 +247,6 @@ def main() -> None:
             traceback.print_exc(file=sys.stderr)
             env = None
             seat = None
-            pending_events.clear()
-            last_log_len = 0
             print('{"type":"none"}', flush=True)
 
 

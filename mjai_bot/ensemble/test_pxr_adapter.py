@@ -32,6 +32,12 @@ class PxrAdapterTests(unittest.TestCase):
         self.assertEqual(item["pais"], ["5m", "5m", "5m"])
         self.assertEqual(item["target"], 2)
 
+    def test_ankan_hud_does_not_duplicate_the_kan_tile(self):
+        item = MODULE.format_suggestion({
+            "type": "ankan", "pai": "3s", "consumed": ["3s", "3s", "3s", "3s"]
+        })["meta"]["show"]["items"][0]
+        self.assertEqual(item["pais"], ["3s", "3s", "3s", "3s"])
+
     def test_pass_is_displayed_as_skip(self):
         item = MODULE.format_suggestion({"type": "none"})["meta"]["show"]["items"][0]
         self.assertEqual(item["label"], "Skip")
@@ -56,6 +62,22 @@ class PxrAdapterTests(unittest.TestCase):
         result = MODULE.act_with_events(Player(), Obs(), [])
         self.assertEqual(result["type"], "reach_dahai")
         self.assertEqual(result["pai"], "7z")
+
+    def test_decision_events_keeps_ankan_and_rinshan_tsumo_in_same_delta(self):
+        class Obs:
+            player_id = 0
+            drawn_tile = 56
+
+            def new_events(self):
+                return [
+                    '{"type":"ankan","actor":0,"consumed":["3s","3s","3s","3s"]}',
+                    '{"type":"tsumo","actor":0,"pai":"6p"}',
+                ]
+
+        events = MODULE.decision_events(Obs())
+        self.assertEqual(len(events), 2)
+        self.assertIn('"type":"ankan"', events[0])
+        self.assertIn('"type":"tsumo"', events[1])
 
     def test_act_with_events_preserves_mjai_json_lines(self):
         class Action:
