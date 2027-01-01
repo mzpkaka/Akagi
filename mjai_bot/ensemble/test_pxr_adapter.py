@@ -32,6 +32,12 @@ class PxrAdapterTests(unittest.TestCase):
         self.assertEqual(item["pais"], ["5m", "5m", "5m"])
         self.assertEqual(item["target"], 2)
 
+    def test_ankan_hud_does_not_duplicate_the_kan_tile(self):
+        item = MODULE.format_suggestion({
+            "type": "ankan", "pai": "3s", "consumed": ["3s", "3s", "3s", "3s"]
+        })["meta"]["show"]["items"][0]
+        self.assertEqual(item["pais"], ["3s", "3s", "3s", "3s"])
+
     def test_pass_is_displayed_as_skip(self):
         item = MODULE.format_suggestion({"type": "none"})["meta"]["show"]["items"][0]
         self.assertEqual(item["label"], "Skip")
