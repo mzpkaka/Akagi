@@ -82,6 +82,11 @@ def format_suggestion(action: dict) -> dict:
     }
 
 
+def decision_events(obs):
+    """Return this seat's complete MJAI delta from the observation itself."""
+    return obs.new_events()
+
+
 def act_with_events(player, obs, events: list[dict]) -> dict:
     """Run PxR with the observation events since this seat last acted."""
     # The Rust Seats binding expects raw MJAI JSON lines (each line must
@@ -216,7 +221,7 @@ def main() -> None:
                     # PxR expects this seat's complete event delta since its previous decision.
                     # RiichiEnv's global mjai_log is not the observation-lane contract and can
                     # split an ankan from its following rinshan tsumo.
-                    history = obs.new_events()
+                    history = decision_events(obs)
                     print(
                         f"[pxr-adapter] decision-events={len(history)} "
                         f"drawn_tile={obs.drawn_tile!r}",
