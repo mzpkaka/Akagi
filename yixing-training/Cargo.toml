@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/yixing-core"]
+members = ["crates/yixing-core", "crates/yixing-sim"]
 
 [workspace.package]
 edition = "2021"
