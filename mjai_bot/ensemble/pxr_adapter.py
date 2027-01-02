@@ -277,7 +277,7 @@ def main() -> None:
                         continue
                     if player is None:
                         import pxr_mahjong as pxr
-                        player = pxr.load(device=device, sample="deterministic")
+                        player = pxr.load(weights="pxr_7M_v1.3", device=device, sample="deterministic")
                         print(
                             f"[pxr-adapter] loaded PxR: {player.describe()}",
                             file=sys.stderr,

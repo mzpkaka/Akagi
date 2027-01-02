@@ -68,25 +68,36 @@ def main() -> int:
             f"selected interpreter is {version}: {python}"
         )
 
+    check_code = (
+        "import importlib.metadata as m; "
+        "from pxr_mahjong.paths import default_model; "
+        "assert m.version('pxr-mahjong') == '1.1.0'; "
+        "assert m.version('yamawake') == '0.21.1'; "
+        "assert default_model() == 'pxr_7M_v1.3'; "
+        "print('pxr-mahjong:', m.version('pxr-mahjong')); "
+        "print('yamawake:', m.version('yamawake')); "
+        "print('default model:', default_model())"
+    )
     probe = subprocess.run(
-        [str(python), "-c", "import pxr_mahjong, yamawake"],
-        stdout=subprocess.DEVNULL,
+        [str(python), "-c", check_code],
+        stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
+        text=True,
     )
     if probe.returncode == 0:
-        print(f"PxR is already installed: {python}")
+        print(f"PxR runtime is up to date: {python}")
+        print(probe.stdout.strip())
         return 0
 
     command = [str(python), "-m", "pip", "install"]
     if os.name == "nt":
         wheels = sorted(WHEELHOUSE.glob("*.whl"))
         yamawake = [p for p in wheels if p.name.startswith("yamawake-0.21.1-cp312-cp312-win_amd64")]
-        pxr = [p for p in wheels if p.name.startswith("pxr_mahjong-1.0.1-cp312-cp312-win_amd64")]
+        pxr = [p for p in wheels if p.name.startswith("pxr_mahjong-1.1.0-cp312-cp312-win_amd64")]
         if not yamawake or not pxr:
             raise RuntimeError(
-                "The bundled Windows PxR wheels are missing or incompatible. "
-                f"Expected yamawake 0.21.1 and pxr-mahjong 1.0.1 for CPython 3.12 win_amd64 in: {WHEELHOUSE}. "
-                "This installer will not compile Rust extensions on the user's PC."
+                "Bundled Windows wheels missing or incompatible. "
+                f"Expected yamawake 0.21.1 and pxr-mahjong 1.1.0 for CPython 3.12 win_amd64 in: {WHEELHOUSE}."
             )
         command.extend([
             f"--find-links={WHEELHOUSE}",
@@ -94,13 +105,13 @@ def main() -> int:
         ])
 
     command.extend([
-        "pxr-mahjong",
+        "pxr-mahjong==1.1.0",
         "-f", "https://shintarominami.github.io/pxr-mahjong",
     ])
-    print(f"Installing pxr-mahjong into {python}...")
+    print(f"Installing pxr-mahjong 1.1.0 into {python}...")
     run(command)
-    run([str(python), "-c", "import pxr_mahjong, yamawake; print('PxR module:', pxr_mahjong.__file__); print('Yamawake module:', yamawake.__file__)"])
-    print("PxR runtime installed. The model weights will download to the user cache on first use.")
+    run([str(python), "-c", check_code])
+    print("PxR runtime installed and verified. Model weights download to the user cache on first use.")
     return 0
 
 
