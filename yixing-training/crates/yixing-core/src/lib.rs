@@ -10,4 +10,4 @@ pub use scoring::{
     concealed_honor_triplet_flowers, meld_flowers, pattern_flowers, win_threshold_met,
     MeldKind, SeatWind, WinKind, BASE_POINT,
 };
-pub use tiles::{full_tile_set, Flower, Honor, Suit, Tile, TILE_COUNT};
+pub use tiles::{full_tile_set, inventory_counts, Flower, Honor, Suit, Tile, TILE_COUNT};
