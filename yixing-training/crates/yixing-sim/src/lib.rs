@@ -4,8 +4,6 @@
  //! The replacement end is configurable because the exact local table rule must
  //! be verified before the full round engine is implemented.
 
-use std::collections::VecDeque;
-
 use yixing_core::{full_tile_set, Flower, Tile};
 
 /// Which end of the remaining wall supplies a flower replacement.
@@ -149,6 +147,7 @@ impl SplitMix64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::VecDeque;
     use yixing_core::{inventory_counts, Honor, Suit};
 
     #[test]
