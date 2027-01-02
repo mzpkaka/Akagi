@@ -4,11 +4,12 @@ An independent research workspace for a native four-player Yixing Mahjong simula
 
 ## Current status
 
-**Phase 0 — rules-derived core scaffold.** The first crate implements the 144-tile inventory, flower scoring primitives, win-flower thresholds, and unit tests. It is not yet a complete game engine and must not be used to train a policy until the transition engine and rule tests are complete.
+**Phase 1 — deterministic setup primitives.** The workspace now implements the 144-tile inventory, flower scoring primitives, seeded wall shuffle, explicit live/replacement ends, flower replacement, four-seat initial dealing, and unit tests. It is not yet a complete game engine and must not be used to train a policy until legal actions, round transitions, settlement, and rule tests are complete.
 
 ## Workspace
 
 - `crates/yixing-core`: rule primitives, deterministic tile inventory, flower accounting.
+- `crates/yixing-sim`: seeded wall shuffle, live/replacement draws, flower replacement, and four-seat initial deal.
 - `docs/RULES_AUDIT.md`: rules extracted from the reference implementation and known defects.
 - Future crates: `yixing-sim` (four-seat state machine and fast simulator), `yixing-data` (event/replay schema), `yixing-rl` (PyTorch training pipeline), `yixing-cli` (reproducible workflows).
 
