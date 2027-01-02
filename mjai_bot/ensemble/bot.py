@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import unicodedata
 from pathlib import Path
 
@@ -192,6 +193,12 @@ def _read_json_reply_with_timeout(stream, timeout: float = 4.0) -> dict:
 
 
 def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
+    # 4P-only diagnostics. These measurements do not alter backend behavior.
+    request_started = time.perf_counter()
+    spawn_ms = 0.0
+    write_ms = 0.0
+    read_ms = 0.0
+    new_process = False
     with LOCKS[name]:
         command = command_for(name, players)
         if not command:
@@ -202,7 +209,6 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
         if proc is not None and proc.poll() is None and PROCESS_COMMANDS[name] != command:
             stop_backend(name)
             proc = None
-        new_process = False
         if proc is None or proc.poll() is not None:
             try:
                 if os.name == "nt":
@@ -238,6 +244,7 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
                     child_env.setdefault("PYTORCH_VERSION", "2.11.0")
                     child_env.setdefault("PYTORCH_FLAVOR", "cpu")
                     child_cwd = str(BOT_DIR)
+                spawn_started = time.perf_counter()
                 proc = subprocess.Popen(
                     argv,
                     stdin=subprocess.PIPE,
@@ -250,10 +257,18 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
                     cwd=child_cwd,
                     env=child_env,
                 )
+                spawn_ms = (time.perf_counter() - spawn_started) * 1000
                 PROCESSES[name] = proc
                 PROCESS_COMMANDS[name] = command
                 new_process = True
             except Exception as exc:
+                if players == 4:
+                    elapsed = (time.perf_counter() - request_started) * 1000
+                    print(
+                        f"[ensemble-timing] model={name} result=spawn_failed "
+                        f"spawn_ms={spawn_ms:.1f} total_ms={elapsed:.1f}",
+                        file=sys.stderr, flush=True,
+                    )
                 print(f"[ensemble] start {name}: {exc}", file=sys.stderr)
                 PROCESSES[name] = None
                 PROCESS_COMMANDS[name] = None
@@ -262,8 +277,10 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
         try:
             if proc.stdin is None or proc.stdout is None:
                 raise RuntimeError("backend pipes are unavailable")
+            write_started = time.perf_counter()
             proc.stdin.write(json.dumps(events, separators=(",", ":")) + "\n")
             proc.stdin.flush()
+            write_ms = (time.perf_counter() - write_started) * 1000
             timeout = (
                 MORTAL_STARTUP_TIMEOUT_SECONDS
                 if name == "Mortal" and new_process
@@ -275,10 +292,21 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
                 if name == "PxR"
                 else BACKEND_RESPONSE_TIMEOUT_SECONDS
             )
+            read_started = time.perf_counter()
             response = _read_json_reply_with_timeout(
                 proc.stdout,
                 timeout=timeout,
             )
+            read_ms = (time.perf_counter() - read_started) * 1000
+            if players == 4:
+                total_ms = (time.perf_counter() - request_started) * 1000
+                print(
+                    f"[ensemble-timing] model={name} new_process={str(new_process).lower()} "
+                    f"spawn_ms={spawn_ms:.1f} write_ms={write_ms:.1f} "
+                    f"wait_first_reply_ms={read_ms:.1f} total_ms={total_ms:.1f} "
+                    f"timeout_s={timeout:.1f}",
+                    file=sys.stderr, flush=True,
+                )
             if name == "Epsilon-Prism v2" and new_process:
                 print(
                     f"[ensemble] Prism first response received "
@@ -287,6 +315,15 @@ def ask_backend(name: str, events: list[dict], players: int) -> dict | None:
                 )
             return response
         except Exception as exc:
+            if players == 4:
+                total_ms = (time.perf_counter() - request_started) * 1000
+                print(
+                    f"[ensemble-timing] model={name} new_process={str(new_process).lower()} "
+                    f"spawn_ms={spawn_ms:.1f} write_ms={write_ms:.1f} "
+                    f"wait_first_reply_ms={read_ms:.1f} total_ms={total_ms:.1f} "
+                    f"result=error:{type(exc).__name__}",
+                    file=sys.stderr, flush=True,
+                )
             print(f"[ensemble] {name}: {exc}", file=sys.stderr)
             stop_backend(name)
             return None
