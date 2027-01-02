@@ -26,7 +26,7 @@ Reference: `oracis/yixing-mahjong/index.html` (TileUtils, CONFIG, YixingRules, M
 ## Defects / ambiguities requiring correction or explicit tests
 
 1. **Rob-kan winning tile omission:** `calcFlowers` appends the external winning tile only for `winType === 'rong'`, while the controller calls it with `qianggang`. Rob-kan hand analysis can therefore be performed without the winning tile. The new engine must normalize all external winning tiles before hand analysis.
-2. **Seven-pairs shanten:** `qiduiShanten` counts each distinct tile with count >= 2 as one pair. Four identical tiles must not be treated as two separate pairs. Exact seven-pairs completion itself is stricter: seven distinct tile types with count exactly two and no melds.
+2. **Seven-pairs boundary tests:** exact completion requires seven distinct tile types with count exactly two and no melds. The reference's shanten helper counts each distinct tile with count >= 2 once; a four-of-a-kind therefore contributes one pair, not two. That behavior is consistent with the exact completion rule, but needs explicit tests for four-of-a-kind and 13/14-tile inputs rather than being labelled a confirmed defect.
 3. **Pass restrictions:** declined-win and declined-pon state is cleared when that player next draws. This needs event-sequence tests, especially when a player claims a meld and does not draw.
 4. **Response priority:** the reference checks discard wins before meld claims, then kan/pon/chi. Multiple simultaneous wins are not clearly supported by the current controller; establish whether the game is single-winner or multi-winner before training.
 5. **Wall exhaustion:** the reference checks the remaining wall after flower replacement; test the case where replacement draws consume the last tiles.
