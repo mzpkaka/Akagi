@@ -1,0 +1,26 @@
+name: Yixing training core
+
+on:
+  push:
+    branches: ["research/yixing-mahjong-training"]
+    paths:
+      - "yixing-training/**"
+      - ".github/workflows/yixing-training-core.yml"
+  pull_request:
+    paths:
+      - "yixing-training/**"
+      - ".github/workflows/yixing-training-core.yml"
+  workflow_dispatch:
+
+jobs:
+  core-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: yixing-training
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo test --workspace
