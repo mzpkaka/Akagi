@@ -9,6 +9,7 @@
 use crate::bot::registry::BotRegistry;
 use crate::bot::runtime::PythonRuntime;
 use crate::bot::server_message::ServerMessages;
+use crate::bot::manager::RestartModelRequest;
 use crate::bot::BotManager;
 use crate::config::AppConfig;
 use crate::event_bus::{BotResponseBus, BotStatusBus, NotifyBus, PostTrackerBus};
@@ -18,7 +19,7 @@ use anyhow::Result;
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
-use tokio::sync::{Mutex, RwLock};
+use tokio::sync::{mpsc, Mutex, RwLock};
 use tracing::warn;
 
 /// Build a `BotManager` from the shared `config` + `runtime` and run it
@@ -40,6 +41,7 @@ pub async fn run_bot_manager(
     runtime: Option<PythonRuntime>,
     syncs_in_flight: Arc<Mutex<HashSet<String>>>,
     server_messages: ServerMessages,
+    restart_model_rx: Arc<Mutex<Option<mpsc::Receiver<RestartModelRequest>>>>,
 ) -> Result<()> {
     let bot_dir = {
         let cfg = config.read().await;
@@ -88,7 +90,14 @@ pub async fn run_bot_manager(
         inspector,
         syncs_in_flight,
     )
-    .with_server_messages(server_messages);
+    .with_server_messages(server_messages)
+    .with_control_receiver(
+        restart_model_rx
+            .lock()
+            .await
+            .take()
+            .ok_or_else(|| anyhow::anyhow!("model restart receiver was already taken"))?,
+    );
     let rx = events.subscribe();
     manager.run(rx).await
 }

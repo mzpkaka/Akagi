@@ -275,6 +275,7 @@ pub fn run() {
                     let rt = runtime.clone();
                     let syncs = state.syncs_in_flight.clone();
                     let server_messages = state.server_messages.clone();
+                    let restart_model_rx = state.restart_model_rx.clone();
                     state
                         .bot_manager_started
                         .store(true, std::sync::atomic::Ordering::SeqCst);
@@ -289,6 +290,7 @@ pub fn run() {
                             rt,
                             syncs,
                             server_messages,
+                            restart_model_rx,
                         )
                         .await
                         {

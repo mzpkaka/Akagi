@@ -111,6 +111,26 @@ mod tests {
     }
 
     #[test]
+    fn pon_with_red_five_preserves_consumed_tiles() {
+        let ev = AkagiEvent::Pon {
+            actor: 0,
+            target: 3,
+            pai: "5m".into(),
+            consumed: ["5mr".into(), "5m".into()],
+        };
+        let out = to_riichienv(&ev).unwrap().unwrap();
+        match out {
+            RiEvent::Pon { actor, target, pai, consumed } => {
+                assert_eq!(actor, 0);
+                assert_eq!(target, 3);
+                assert_eq!(pai, "5m");
+                assert_eq!(consumed, vec!["5mr", "5m"]);
+            }
+            other => panic!("expected Pon, got {other:?}"),
+        }
+    }
+
+    #[test]
     fn daiminkan_maps_to_kan_via_alias() {
         // Akagi serializes the variant name (snake_case) → "daiminkan".
         // riichienv accepts that as an alias for its `Kan` variant.

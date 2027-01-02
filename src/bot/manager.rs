@@ -48,8 +48,13 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
-use tokio::sync::{broadcast, Mutex, RwLock};
+use tokio::sync::{broadcast, mpsc, oneshot, Mutex, RwLock};
 use tracing::{debug, error, info, warn};
+
+pub struct RestartModelRequest {
+    pub model: String,
+    pub reply: oneshot::Sender<std::result::Result<(), String>>,
+}
 
 pub struct BotManager {
     /// Python runtime for `mjai_bot/*` subprocess bots. `None` when no
@@ -109,6 +114,7 @@ pub struct BotManager {
     syncs_in_flight: Arc<Mutex<HashSet<String>>>,
     /// Inference-server notice sink, handed to the built-in bot.
     server_messages: ServerMessages,
+    control_rx: mpsc::Receiver<RestartModelRequest>,
 }
 
 impl BotManager {
@@ -140,10 +146,19 @@ impl BotManager {
             inspector,
             syncs_in_flight,
             server_messages: ServerMessages::default(),
+            control_rx: mpsc::channel(1).1,
         }
     }
 
     /// Route the built-in bot's server notices to `messages` (dropped otherwise).
+    pub fn with_control_receiver(
+        mut self,
+        receiver: mpsc::Receiver<RestartModelRequest>,
+    ) -> Self {
+        self.control_rx = receiver;
+        self
+    }
+
     pub fn with_server_messages(mut self, messages: ServerMessages) -> Self {
         self.server_messages = messages;
         self
@@ -169,22 +184,43 @@ impl BotManager {
         // Surface the initial state to any IPC consumer that subscribes
         // late. Send is no-op when no subscribers exist yet.
         self.emit_status(BotStatus::Idle);
+        let mut control_rx_open = true;
         loop {
-            match rx.recv().await {
-                Ok(ev) => {
-                    if let Err(e) = self.handle_tracked(ev).await {
-                        error!("bot manager: {e:#}");
-                        // Tear the runner down; next start_game will respawn.
-                        self.runner = None;
-                        self.pending.clear();
+            tokio::select! {
+                request = self.control_rx.recv(), if control_rx_open => {
+                    if let Some(request) = request {
+                        let result = if self.game_num_players != 4 {
+                            Err("individual model restart is only supported in 4-player games".to_string())
+                        } else if self.active_name != "ensemble" {
+                            Err("the active bot is not the 4-player ensemble".to_string())
+                        } else if let Some(runner) = self.runner.as_mut() {
+                            runner.restart_model(&request.model).await
+                                .map_err(|e| format!("{e:#}"))
+                        } else {
+                            Err("the ensemble bot is not currently running".to_string())
+                        };
+                        let _ = request.reply.send(result);
+                    } else {
+                        control_rx_open = false;
                     }
                 }
-                Err(broadcast::error::RecvError::Lagged(n)) => {
-                    warn!("bot manager lagged behind the post-tracker bus by {n} events");
-                }
-                Err(broadcast::error::RecvError::Closed) => {
-                    info!("post-tracker bus closed; bot manager exiting");
-                    return Ok(());
+                event = rx.recv() => {
+                    match event {
+                        Ok(ev) => {
+                            if let Err(e) = self.handle_tracked(ev).await {
+                                error!("bot manager: {e:#}");
+                                self.runner = None;
+                                self.pending.clear();
+                            }
+                        }
+                        Err(broadcast::error::RecvError::Lagged(n)) => {
+                            warn!("bot manager lagged behind the post-tracker bus by {n} events");
+                        }
+                        Err(broadcast::error::RecvError::Closed) => {
+                            info!("post-tracker bus closed; bot manager exiting");
+                            return Ok(());
+                        }
+                    }
                 }
             }
         }

@@ -1,6 +1,6 @@
 """Translate Akagi batched MJAI into Mikiri's live analysis CLI."""
 from __future__ import annotations
-import json, os, shutil, subprocess, sys
+import json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 def load_config():
@@ -24,6 +24,43 @@ def sanitize_json_value(value):
         }
     return value
 
+def _candidate_show_row(candidate, fallback_type="none"):
+    if not isinstance(candidate, dict):
+        return None
+    prob = candidate.get("prob")
+    value = f"{float(prob) * 100:.1f}%" if prob is not None else "Top"
+    mjai = candidate.get("mjai") or {}
+    if not isinstance(mjai, dict):
+        mjai = {}
+    candidate_label = str(candidate.get("label") or "Candidate")
+    candidate_label = re.sub(r"\b(?:tedashi|tsumogiri)\b", "", candidate_label, flags=re.IGNORECASE)
+    candidate_label = re.sub(r"\(\s*\)|\[\s*\]", "", candidate_label)
+    candidate_label = " ".join(candidate_label.split()).strip(" -:;,")
+
+    is_pass = (
+        mjai.get("type") == "none"
+        and candidate_label.strip().casefold() in {"pass", "skip"}
+    )
+    row = {
+        "label": "Skip" if is_pass else "Miai",
+        "models": ["Miai"],
+        "value": value,
+        "note": "" if is_pass else candidate_label,
+        "type": mjai.get("type") or fallback_type or "none",
+    }
+    pai = mjai.get("pai")
+    consumed = mjai.get("consumed") or []
+    if not isinstance(consumed, (list, tuple)):
+        consumed = []
+    if pai or consumed:
+        row["pais"] = ([pai] if pai else []) + list(consumed)
+    if consumed:
+        row["consumed"] = list(consumed)
+    if mjai.get("target") is not None:
+        row["target"] = mjai["target"]
+    return row
+
+
 def to_backend_reply(result):
     # A missing decision is not a recommendation.
     if not result.get("acted") or not result.get("reply"):
@@ -31,37 +68,31 @@ def to_backend_reply(result):
 
     reply = dict(result["reply"])
     candidates = result.get("top_k") or []
-
-    if isinstance(candidates, list) and candidates:
-        first = candidates[0]
-        if isinstance(first, dict):
-            prob = first.get("prob")
-            value = f"{float(prob) * 100:.1f}%" if prob is not None else "Top 1"
-            mjai = first.get("mjai") or {}
-            candidate_label = str(first.get("label") or "First candidate")
-
-            # Mikiri represents an explicit pass as MJAI none + label pass.
-            is_pass = (
-                isinstance(mjai, dict)
-                and mjai.get("type") == "none"
-                and candidate_label.strip().casefold() in {"pass", "skip"}
+    if isinstance(candidates, list):
+        candidates = [
+            candidate for candidate in candidates[:3]
+            if isinstance(candidate, dict) and (
+                not isinstance(candidate.get("prob"), (int, float))
+                or candidate["prob"] >= 0.05
             )
+        ]
 
-            row = {
-                "label": "Skip" if is_pass else "Mikiri",
-                "value": value,
-                "note": "" if is_pass else candidate_label,
-                "type": mjai.get("type") or reply.get("type", "none"),
-            }
-            pai = mjai.get("pai") if isinstance(mjai, dict) else None
-            if pai:
-                row["pais"] = [pai]
-
+    if isinstance(candidates, list) and candidates and isinstance(candidates[0], dict):
+        rows = [
+            row for row in (
+                _candidate_show_row(candidate, reply.get("type", "none"))
+                for candidate in candidates[:3]
+            )
+            if row is not None
+        ]
+        if rows:
             reply["meta"] = {
                 "show": {
-                    "title": "Mikiri · top 1",
-                    "items": [row],
-                }
+                    "title": "Miai Top 3",
+                    "items": rows,
+                },
+                # Retain Top-2 as internal evidence for existing backend logic.
+                "top2": rows[1] if len(rows) > 1 else None,
             }
 
     return reply
@@ -99,6 +130,12 @@ def read_cli_reply(stream):
         print(f"[mikiri-adapter] ignored non-protocol CLI output: {line.rstrip()}", file=sys.stderr)
 
 
+def select_model(players, bot_id, model3, model4, model4_h):
+    selected_bot_id = "B" if players == 3 and bot_id == "H" else bot_id
+    model = model3 if players == 3 else (model4_h if bot_id == "H" else model4)
+    return model, selected_bot_id
+
+
 def main():
     try:
         cfg = load_config()
@@ -112,8 +149,12 @@ def main():
     cli_candidates = list(runtime.rglob(executable)) if runtime.exists() else []
     cli = str(cfg.get("mikiri_cli") or (cli_candidates[0] if cli_candidates else "")).strip()
     model4 = str(cfg.get("mikiri_model_4p") or (model_dir / "riichi-4p-2613.safetensors")).strip()
+    model4_h = str(cfg.get("mikiri_model_4p_h") or (model_dir / "riichi-4p-H-2613.safetensors")).strip()
     model3 = str(cfg.get("mikiri_model_3p") or (model_dir / "riichi-3p-2613.safetensors")).strip()
-    bot_id = str(cfg.get("mikiri_bot_id", "B")).strip() or "B"
+    bot_id = str(cfg.get("mikiri_bot_id", "B")).strip().upper() or "B"
+    if bot_id not in {"A", "B", "C", "H"}:
+        print(f"[mikiri-adapter] invalid bot profile {bot_id!r}; using B", file=sys.stderr)
+        bot_id = "B"
     proc = None
     current_seat = None
     current_model = None
@@ -136,7 +177,7 @@ def main():
 
     def start(seat, players):
         nonlocal proc, current_seat, current_model
-        model = model3 if players == 3 else model4
+        model, selected_bot_id = select_model(players, bot_id, model3, model4, model4_h)
         cli_path = Path(cli).expanduser()
         cli_executable = str(cli_path.resolve()) if cli_path.is_file() else shutil.which(cli)
         model_path = Path(model).expanduser()
@@ -154,8 +195,8 @@ def main():
             return
         stop()
         proc = subprocess.Popen(
-            [cli_executable, "--model", model, "--seat", str(seat), "--bot", bot_id,
-             "--analyze", "--top-k", "1"],
+            [cli_executable, "--model", model, "--seat", str(seat), "--bot", selected_bot_id,
+             "--analyze", "--top-k", "3"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=None,
             text=True, encoding="utf-8", errors="replace", bufsize=1,
         )

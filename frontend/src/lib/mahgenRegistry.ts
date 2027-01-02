@@ -42,7 +42,7 @@ const SIZE_CTX: Record<MahgenKind, SizeCtx> = {
   // who drags the overlay large wants big, legible tiles.
   // `min` is low enough that 5 rows in a window shrunk to `MIN_HEIGHT` still fit
   // rather than getting cropped by the row's overflow.
-  'overlay-show': { mode: 'fill-height', pad: 8, min: 20, max: 120 },
+  'overlay-show': { mode: 'fill-height', pad: 16, min: 17, max: 102 },
   // board-*: compact tiles for the 2D table tile (BoardTile). Each seat's
   // mahgen container is a fraction of the square board, so these scale down
   // when the tile is small. `board-hand` uses linear so each tile keeps a

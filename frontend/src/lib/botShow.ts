@@ -20,12 +20,13 @@ export function pickShow(meta: unknown): ShowMeta | null {
   const show = (meta as Record<string, unknown>).show
   if (!show || typeof show !== 'object') return null
   const data = show as Record<string, unknown>
-  const items = data.items
-  if (!Array.isArray(items)) return null
-  const hasAlgorithm = Boolean(data.algorithm && typeof data.algorithm === 'object')
-  const hasConsistency = Array.isArray(data.consistency) && data.consistency.length > 0
-  if (items.length === 0 && !hasAlgorithm && !hasConsistency) return null
-  return show as ShowMeta
+  const items = Array.isArray(data.items) ? data.items : []
+  const hasPrismTop1 = Boolean(data.prism_top1 && typeof data.prism_top1 === 'object')
+  const hasMiaiTop3 = Array.isArray(data.miai_top3) && data.miai_top3.length > 0
+  const hasConsistency = Array.isArray(data.actual_consistency) && data.actual_consistency.length > 0
+  const hasLowConsistency = Boolean(data.low_consistency && typeof data.low_consistency === 'object')
+  if (items.length === 0 && !hasPrismTop1 && !hasMiaiTop3 && !hasConsistency && !hasLowConsistency) return null
+  return { ...data, items } as ShowMeta
 }
 
 /** A row is worth a line only if it has something to draw. */

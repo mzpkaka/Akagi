@@ -43,7 +43,7 @@ pub const CONFIG_EVENT: &str = "overlay-config";
 const RESTORE_FLAGS: StateFlags = StateFlags::POSITION.union(StateFlags::SIZE);
 
 const DEFAULT_WIDTH: f64 = 480.0;
-const MIN_WIDTH: f64 = 360.0;
+const MIN_WIDTH: f64 = 240.0;
 
 // The rows split the window's height between them (see the `overlay-show` mahgen
 // kind), so the window's height has to be a function of how many rows there are.
@@ -61,8 +61,8 @@ fn default_height(top_n: usize) -> f64 {
     CHROME_HEIGHT + top_n as f64 * DEFAULT_ROW_HEIGHT
 }
 
-fn min_height(top_n: usize) -> f64 {
-    CHROME_HEIGHT + top_n as f64 * MIN_ROW_HEIGHT
+fn min_height(_top_n: usize) -> f64 {
+    180.0
 }
 
 pub fn get<R: Runtime>(app: &AppHandle<R>) -> Option<WebviewWindow<R>> {
@@ -88,6 +88,7 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, cfg: &OverlayConfig) -> tauri::Resul
         .inner_size(DEFAULT_WIDTH, default_height(rows))
         .min_inner_size(MIN_WIDTH, min_height(rows))
         .decorations(false)
+        .resizable(true)
         .transparent(true)
         .always_on_top(cfg.always_on_top)
         .skip_taskbar(true)

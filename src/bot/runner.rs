@@ -72,6 +72,11 @@ pub trait BotRunner: Send {
 
     /// Tear down and respawn for a new game.
     async fn reset(&mut self) -> Result<()>;
+
+    /// Restart one backend managed by the ensemble subprocess.
+    async fn restart_model(&mut self, _model: &str) -> Result<()> {
+        bail!("individual model restart is not supported by this bot");
+    }
 }
 
 /// Subprocess-backed bot runner.
@@ -196,6 +201,44 @@ impl BotRunner for SubprocessBot {
         let resp: BotResponse = serde_json::from_str(buf.trim())
             .with_context(|| format!("bot {} reply malformed: {}", self.bot_name, buf.trim()))?;
         Ok(resp)
+    }
+
+    async fn restart_model(&mut self, model: &str) -> Result<()> {
+        if self.bot_name != "ensemble" {
+            bail!("individual model restart is only supported by the ensemble bot");
+        }
+
+        let request = serde_json::json!({
+            "kind": "control",
+            "command": "restart_model",
+            "model": model,
+        });
+        let line = serde_json::to_string(&request)?;
+        self.stdin.write_all(line.as_bytes()).await.context("write model restart request")?;
+        self.stdin.write_all(b"\n").await.context("write control newline")?;
+        self.stdin.flush().await.context("flush model restart request")?;
+
+        let mut buf = String::new();
+        let read = tokio::time::timeout(
+            std::time::Duration::from_secs(300),
+            self.stdout.read_line(&mut buf),
+        ).await;
+        let n = match read {
+            Ok(result) => result.context("read model restart acknowledgement")?,
+            Err(_) => bail!("model restart acknowledgement timed out"),
+        };
+        if n == 0 {
+            bail!("ensemble stdout EOF while waiting for model restart acknowledgement");
+        }
+
+        let ack: serde_json::Value = serde_json::from_str(buf.trim())
+            .with_context(|| format!("malformed model restart acknowledgement: {}", buf.trim()))?;
+        if ack.get("kind").and_then(|v| v.as_str()) != Some("control_ack")
+            || ack.get("ok").and_then(|v| v.as_bool()) != Some(true)
+        {
+            bail!("model restart rejected: {}", ack);
+        }
+        Ok(())
     }
 
     async fn reset(&mut self) -> Result<()> {

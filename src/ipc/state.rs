@@ -18,6 +18,7 @@
 use crate::analysis::runner::AnalysisCache;
 use crate::autoplay::AutoplayContext;
 use crate::bot::{BotResponse, PythonRuntime, ServerMessages};
+use crate::bot::manager::RestartModelRequest;
 use crate::config::AppConfig;
 use crate::event_bus::{
     AnalysisBus, BotResponseBus, BotStatusBus, CaptureStatusBus, HistoryBus, MjaiBus, NotifyBus,
@@ -32,7 +33,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use tokio::sync::{oneshot, Mutex, Notify, RwLock};
+use tokio::sync::{mpsc, oneshot, Mutex, Notify, RwLock};
 
 /// Per-running-capture-backend control handle.
 ///
@@ -117,6 +118,8 @@ pub struct AppState {
     /// finishes) without ever spawning twice. There is no off-switch:
     /// once started, the manager runs for the lifetime of the process.
     pub bot_manager_started: Arc<AtomicBool>,
+    pub restart_model_tx: mpsc::Sender<RestartModelRequest>,
+    pub restart_model_rx: Arc<Mutex<Option<mpsc::Receiver<RestartModelRequest>>>>,
     /// Shared with the chromium capture backend (which writes the page
     /// handle on Majsoul WS open) and the `AutoplayManager` (which reads
     /// it to dispatch input). Always present; `enabled = false` in
@@ -159,6 +162,7 @@ impl AppState {
         history_platform: SharedPlatform,
         runtime: Option<PythonRuntime>,
     ) -> Self {
+        let (restart_model_tx, restart_model_rx) = mpsc::channel(16);
         Self {
             config: Arc::new(RwLock::new(config)),
             config_path: Arc::new(config_path),
@@ -182,6 +186,8 @@ impl AppState {
             runtime,
             syncs_in_flight: Arc::new(Mutex::new(HashSet::new())),
             bot_manager_started: Arc::new(AtomicBool::new(false)),
+            restart_model_tx,
+            restart_model_rx: Arc::new(Mutex::new(Some(restart_model_rx))),
             autoplay_context: Arc::new(AutoplayContext::new()),
             autoplay_manager_started: Arc::new(AtomicBool::new(false)),
             updater_lock: Arc::new(Mutex::new(())),

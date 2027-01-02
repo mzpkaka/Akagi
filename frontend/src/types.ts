@@ -31,6 +31,12 @@ export type ShowItem = {
   label?: string
   /** Display names of models supporting this recommendation. */
   models?: string[]
+  /** Model identity for an informational row without a recommendation. */
+  model?: string
+  /** MJAI action type, used for presentation-specific tile ordering. */
+  type?: string
+  /** Tiles consumed from our own hand, e.g. the two tiles used for chi. */
+  consumed?: string[]
   /** mjai tile strings; converted to mahgen via `mjaiToMahgen`. */
   pais?: string[]
   /** Raw mahgen DSL string. Wins over `pais` if both are set. */
@@ -48,19 +54,24 @@ export type ShowMeta = {
   title?: string
   /** Original model recommendations, merged by identical top-1 action. */
   items: ShowItem[]
-  /** Independent algorithm-selected recommendation. */
-  algorithm?: ShowItem | null
-  /** Per-model agreement with the majority algorithm during the current hanchan. */
-  consistency?: { model: string; match: number; total: number; value: string }[]
-  /** Independent recommendation that minimizes overall model agreement. */
-  low_algorithm?: ShowItem | null
-  /** Per-model agreement with the low-consistency recommendation. */
+  /** Independent Prism Top-1 recommendation. */
+  prism_top1?: ShowItem | null
+  /** Miai Top-3 candidates with their probabilities. */
+  miai_top3?: ShowItem[]
+  actual_consistency?: Array<{
+    model: string
+    match: number
+    total: number
+    value: string
+  }>
   low_consistency?: {
-    models: { model: string; match: number; total: number; value: string }[]
-    overall: string
-    spread: string
-    target: string
-  }
+    item: ShowItem
+    votes: number
+    vote_total: number
+    models: string[]
+    miai_balance_rank?: number | null
+  } | null
+
 }
 
 export type BotStatus =

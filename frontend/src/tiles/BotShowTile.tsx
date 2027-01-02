@@ -31,63 +31,53 @@ export function BotShowTile({ bp }: { bp: Breakpoint }) {
       contentClassName="p-2"
     >
       <div className="flex flex-col gap-2">
-        {items.length === 0 ? (
-          <span className="text-muted-foreground text-sm px-1">{t('tile.bot_show_empty')}</span>
-        ) : (
-          <BotShowList items={items} containerRef={rowRef} />
-        )}
-
-        {show?.algorithm && (
-          <section className="flex flex-col gap-1 border-t border-border pt-2">
-            <span className="px-1 text-xs font-semibold text-foreground">算法推荐</span>
-            <BotShowList items={[show.algorithm]} containerRef={rowRef} />
+        {show?.actual_consistency && show.actual_consistency.length > 0 && (
+          <section className="flex flex-col gap-2 border-b border-border pb-3 mb-1">
+            <span className="px-1 text-base font-bold text-foreground">实际动作一致率</span>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2 px-1">
+              {show.actual_consistency.map((item) => (
+                <div key={item.model} className="flex items-center justify-between gap-2 text-sm">
+                  <span className="font-semibold" style={{ color: ({ Mortal: '#3b82f6', Prism: '#22c55e', Miai: '#f97316', PxR: '#a855f7' } as Record<string, string>)[item.model] }}>{item.model}</span>
+                  <span className="font-mono tabular-nums text-foreground">{item.value}</span>
+                </div>
+              ))}
+            </div>
           </section>
         )}
 
-                {show?.low_algorithm && (
-          <section className="flex flex-col gap-1 border-t border-border pt-2">
-            <span className="px-1 text-xs font-semibold text-foreground">{"\u4f4e\u4e00\u81f4\u7387\u63a8\u8350"}</span>
-            <BotShowList items={[show.low_algorithm]} containerRef={rowRef} />
+{items.length > 0 && (
+          <section className="flex flex-col gap-1">
+            <span className="px-1 text-xs font-semibold text-foreground">模型 Top-1 推荐</span>
+            <BotShowList items={items} containerRef={rowRef} />
           </section>
         )}
+
+{show?.miai_top3 && show.miai_top3.length > 0 && (
+          <section className="flex flex-col gap-1 border-t border-border pt-2">
+            <span className="px-1 text-xs font-semibold text-foreground">辅助候选 Top-3 概率</span>
+            <BotShowList items={show.miai_top3.slice(0, 3)} containerRef={rowRef} />
+          </section>
+        )}
+
+
 
         {show?.low_consistency && (
+          <>
+              {show.low_consistency.miai_balance_rank != null && (
+                <span className="px-1 text-[11px] text-amber-500">
+                  已启用 辅助候选 Top-{show.low_consistency.miai_balance_rank + 1} 平衡
+                </span>
+              )}
           <section className="flex flex-col gap-1 border-t border-border pt-2">
-            <span className="px-1 text-xs font-semibold text-foreground">{"\u4f4e\u4e00\u81f4\u7387\u7edf\u8ba1"}</span>
-            <div className="flex flex-wrap gap-1.5 px-1 text-xs">
-              <div className="rounded-md bg-muted/60 px-2 py-1">
-                <span className="text-muted-foreground">{"\u603b\u4f53\u4e00\u81f4\u7387 "}</span>
-                <span className="font-mono font-semibold tabular-nums text-foreground">{show.low_consistency.overall}</span>
-                <span className="text-muted-foreground">{" / \u76ee\u6807 "}{show.low_consistency.target}</span>
-              </div>
-              <div className="rounded-md bg-muted/60 px-2 py-1">
-                <span className="text-muted-foreground">{"\u5747\u8861\u5dee\u8ddd "}</span>
-                <span className="font-mono font-semibold tabular-nums text-foreground">{show.low_consistency.spread}</span>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-1.5 px-1">
-              {show.low_consistency.models.map((stat) => (
-                <div key={stat.model} className="flex items-center gap-1 rounded-md bg-muted/60 px-2 py-1 text-xs">
-                  <span className="font-medium text-foreground">{stat.model}</span>
-                  <span className="font-mono tabular-nums text-muted-foreground">{stat.value}</span>
-                </div>
-              ))}
-            </div>
+            <span className="px-1 text-xs font-semibold text-foreground">低一致率推荐</span>
+            <BotShowList items={[{ ...show.low_consistency.item, models: show.low_consistency.models }]} containerRef={rowRef} />
+            <span className="px-1 text-[11px] text-muted-foreground">Top-1 票数 {show.low_consistency.votes}/{show.low_consistency.vote_total} · {show.low_consistency.models.join(' / ')}</span>
           </section>
+          </>
         )}
 
-{show?.consistency && show.consistency.length > 0 && (
-          <section className="flex flex-col gap-1 border-t border-border pt-2">
-            <span className="px-1 text-xs font-semibold text-foreground">当前半庄一致率</span>
-            <div className="flex flex-wrap gap-1.5 px-1">
-              {show.consistency.map((stat) => (
-                <div key={stat.model} className="flex items-center gap-1 rounded-md bg-muted/60 px-2 py-1 text-xs">
-                  <span className="font-medium text-foreground">{stat.model}</span>
-                  <span className="font-mono tabular-nums text-muted-foreground">{stat.value}</span>
-                </div>
-              ))}
-            </div>
-          </section>
+        {items.length === 0 && !show?.miai_top3?.length && !show?.actual_consistency?.length && !show?.low_consistency && (
+          <span className="text-muted-foreground text-sm px-1">{t('tile.bot_show_empty')}</span>
         )}
       </div>
     </TileFrame>

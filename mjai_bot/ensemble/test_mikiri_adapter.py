@@ -11,6 +11,25 @@ SPEC.loader.exec_module(MODULE)
 
 
 class MikiriAdapterTests(unittest.TestCase):
+    def test_profile_model_selection_for_4p_and_3p(self):
+        cases = [
+            (4, "A", "model-3p", "model-4p", "model-4p-h", "model-4p", "A"),
+            (4, "B", "model-3p", "model-4p", "model-4p-h", "model-4p", "B"),
+            (4, "C", "model-3p", "model-4p", "model-4p-h", "model-4p", "C"),
+            (4, "H", "model-3p", "model-4p", "model-4p-h", "model-4p-h", "H"),
+            (3, "A", "model-3p", "model-4p", "model-4p-h", "model-3p", "A"),
+            (3, "B", "model-3p", "model-4p", "model-4p-h", "model-3p", "B"),
+            (3, "C", "model-3p", "model-4p", "model-4p-h", "model-3p", "C"),
+            (3, "H", "model-3p", "model-4p", "model-4p-h", "model-3p", "B"),
+        ]
+        for players, profile, model3, model4, model4_h, expected_model, expected_bot in cases:
+            with self.subTest(players=players, profile=profile):
+                model, selected_bot = MODULE.select_model(
+                    players, profile, model3, model4, model4_h
+                )
+                self.assertEqual(model, expected_model)
+                self.assertEqual(selected_bot, expected_bot)
+
     def test_json_sanitizer_replaces_isolated_surrogates_recursively(self):
         value = {
             "names": ["Player\udc00", "正常な名前", "😀"],
@@ -56,7 +75,7 @@ class MikiriAdapterTests(unittest.TestCase):
         ))
         self.assertEqual(reply, result)
 
-    def test_only_first_candidate_is_exposed(self):
+    def test_top_three_candidates_are_exposed_with_probabilities(self):
         response = MODULE.to_backend_reply({
             "acted": True,
             "reply": {"type": "dahai", "actor": 0, "pai": "5p"},
@@ -66,12 +85,39 @@ class MikiriAdapterTests(unittest.TestCase):
             ],
         })
         self.assertEqual(response["type"], "dahai")
-        items = response["meta"]["show"]["items"]
-        self.assertEqual(len(items), 1)
-        self.assertEqual(items[0]["label"], "Mikiri")
+        show = response["meta"]["show"]
+        items = show["items"]
+        self.assertEqual(show["title"], "Miai Top 3")
+        self.assertEqual(len(items), 2)
+        self.assertEqual(items[0]["label"], "Miai")
         self.assertEqual(items[0]["value"], "73.0%")
         self.assertEqual(items[0]["note"], "Discard 5p")
         self.assertEqual(items[0]["pais"], ["5p"])
+        self.assertEqual(items[1]["label"], "Miai")
+        self.assertEqual(items[1]["value"], "19.0%")
+        self.assertEqual(items[1]["note"], "Discard 6p")
+        self.assertEqual(items[1]["pais"], ["6p"])
+        self.assertEqual(response["meta"]["top2"]["pais"], ["6p"])
+        self.assertEqual(response["meta"]["top2"]["note"], "Discard 6p")
+    def test_pon_candidate_preserves_consumed_tiles_and_target(self):
+        response = MODULE.to_backend_reply({
+            "acted": True,
+            "reply": {"type": "pon", "pai": "5m", "target": 2},
+            "top_k": [{
+                "prob": 0.82,
+                "label": "Pon 5m",
+                "mjai": {
+                    "type": "pon",
+                    "pai": "5m",
+                    "consumed": ["5m", "0m"],
+                    "target": 2,
+                },
+            }],
+        })
+        item = response["meta"]["show"]["items"][0]
+        self.assertEqual(item["type"], "pon")
+        self.assertEqual(item["pais"], ["5m", "5m", "0m"])
+        self.assertEqual(item["target"], 2)
 
     def test_pass_candidate_is_exposed_as_skip_without_changing_mjai_action(self):
         response = MODULE.to_backend_reply({

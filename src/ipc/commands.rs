@@ -7,6 +7,7 @@
 
 use crate::analysis::result::AnalysisResult;
 use crate::bot::install::{self, GithubInstallSpec, LocalZipInstallSpec};
+use crate::bot::manager::RestartModelRequest;
 use crate::bot::manifest::{self, BotSource};
 use crate::bot::runtime;
 use crate::bot::sync_guard::SyncGuard;
@@ -158,6 +159,7 @@ pub async fn update_config(
         let rt = state.runtime.clone();
         let syncs = state.syncs_in_flight.clone();
         let server_messages = state.server_messages.clone();
+        let restart_model_rx = state.restart_model_rx.clone();
         let started_flag = state.bot_manager_started.clone();
         tauri::async_runtime::spawn(async move {
             if let Err(e) = crate::bot::run_bot_manager(
@@ -170,6 +172,7 @@ pub async fn update_config(
                 rt,
                 syncs,
                 server_messages,
+                restart_model_rx,
             )
             .await
             {
@@ -654,6 +657,27 @@ pub async fn stop_capture(state: State<'_, AppState>) -> CmdResult<()> {
         }
         None => Err("capture backend is not running".into()),
     }
+}
+
+#[tauri::command]
+pub async fn restart_ensemble_model(
+    model: String,
+    state: State<'_, AppState>,
+) -> CmdResult<()> {
+    if !matches!(model.as_str(), "Mortal" | "Prism" | "Miai" | "PxR") {
+        return Err(format!("unknown ensemble model: {model}"));
+    }
+
+    let (reply, response) = tokio::sync::oneshot::channel();
+    state
+        .restart_model_tx
+        .send(RestartModelRequest { model, reply })
+        .await
+        .map_err(|_| "bot manager is not running".to_string())?;
+
+    response
+        .await
+        .map_err(|_| "bot manager dropped the restart response".to_string())?
 }
 
 #[tauri::command]
@@ -1928,6 +1952,7 @@ macro_rules! ipc_handlers {
             $crate::ipc::commands::set_overlay_enabled,
             $crate::ipc::commands::list_bots,
             $crate::ipc::commands::set_active_bot,
+            $crate::ipc::commands::restart_ensemble_model,
             $crate::ipc::commands::get_bot_settings,
             $crate::ipc::commands::update_bot_settings,
             $crate::ipc::commands::install_bot_from_github,

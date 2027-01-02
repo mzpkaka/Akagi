@@ -315,7 +315,8 @@ public final class AkagiMjaiBridge4p {
     return switch (type) {
       case DAHAI -> "dahai";
       case RIICHI_DAHAI -> "reach_dahai";
-      case TSUMO_AGARI, RON_AGARI -> "hora";
+      case TSUMO_AGARI -> "tsumo";
+      case RON_AGARI -> "hora";
       case CHI -> "chi";
       case PON -> "pon";
       case DAIMINKAN -> "daiminkan";

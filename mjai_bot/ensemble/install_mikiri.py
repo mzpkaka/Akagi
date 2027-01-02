@@ -59,7 +59,7 @@ def main() -> int:
 
     dest = Path(sys.argv[1]).expanduser().resolve() if len(sys.argv) > 1 else Path("models/mikiri").resolve()
     runtime_dir, model_dir = dest / "runtime", dest / "models"
-    required = [runtime_asset, "riichi-4p-2613.safetensors", "riichi-3p-2613.safetensors", "MODEL-LICENSE.txt"]
+    required = [runtime_asset, "riichi-4p-2613.safetensors", "riichi-4p-H-2613.safetensors", "riichi-3p-2613.safetensors", "MODEL-LICENSE.txt"]
 
     dest.mkdir(parents=True, exist_ok=True)
     archive = dest / runtime_asset
@@ -81,11 +81,22 @@ def main() -> int:
     model_dir.mkdir(parents=True, exist_ok=True)
     for name in required[1:]:
         target = dest / name if name == "MODEL-LICENSE.txt" else model_dir / name
+        digest = "sha256:cc3edb79e24d804e14a33300029aba920b00d701b7e6d000c56cbc04f65d90d1" if name == "riichi-4p-H-2613.safetensors" else None
         if target.exists():
-            print(f"Already present: {target}")
+            if digest:
+                expected = digest.split(":", 1)[1].lower()
+                actual = hashlib.sha256(target.read_bytes()).hexdigest().lower()
+                if actual != expected:
+                    raise RuntimeError(
+                        f"SHA-256 mismatch for existing {target}. "
+                        "The file was not modified; replace it with the official release file."
+                    )
+                print(f"Verified existing file: {target}")
+            else:
+                print(f"Already present: {target}")
             continue
         print(f"Downloading {name}...")
-        download(f"{RELEASE_BASE}/{name}", target)
+        download(f"{RELEASE_BASE}/{name}", target, digest)
 
     matches = list(runtime_dir.rglob(executable))
     if not matches:
@@ -95,9 +106,10 @@ def main() -> int:
         cli.chmod(cli.stat().st_mode | 0o111)
     print("\nMikiri installed; the Ensemble adapter will auto-discover these files:")
     print(f"  CLI: {cli}")
-    print(f"  4-player model: {model_dir / 'riichi-4p-2613.safetensors'}")
+    print(f"  4-player A/B/C model: {model_dir / 'riichi-4p-2613.safetensors'}")
+    print(f"  4-player H model: {model_dir / 'riichi-4p-H-2613.safetensors'}")
     print(f"  3-player model: {model_dir / 'riichi-3p-2613.safetensors'}")
-    print("  Bot profile: B")
+    print("  Bot profile: selectable A/B/C/H in Akagi settings")
     print("Keep MODEL-LICENSE.txt with the downloaded model files.")
     return 0
 

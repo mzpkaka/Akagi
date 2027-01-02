@@ -6,6 +6,25 @@ display = "Mortal + Epsilon Prism v2 + Miai + PxR"
 description = "Analysis-only HUD for Mortal, Epsilon-Prism v2, Miai, and four-player PxR suggestions."
 version = "0.3.0"
 supported_modes = ["4p", "3p"]
+[settings.enable_mortal]
+type = "bool"
+label = "Enable Mortal"
+default = true
+
+[settings.enable_prism]
+type = "bool"
+label = "Enable Prism"
+default = false
+
+[settings.enable_miai]
+type = "bool"
+label = "Enable Miai"
+default = true
+
+[settings.enable_pxr]
+type = "bool"
+label = "Enable PxR"
+default = true
 
 [settings.mortal_command]
 type = "string"
@@ -44,6 +63,14 @@ label = "Epsilon inference device"
 default = "cpu"
 help = "This installer provides the CPU runtime (PyTorch 2.11.0). GPU requires a separate matching native runtime."
 
+[settings.epsilon_model_4p_v4]
+type = "enum"
+label = "Epsilon v4 4-player model"
+default = "balance"
+choices = ["attack", "balance", "defence"]
+help = "Select the official Epsilon-Prism v4 4-player model. CPU is supported."
+
+
 [settings.mikiri_command]
 type = "string"
 label = "Mikiri analysis command"
@@ -62,6 +89,12 @@ label = "Mikiri 4-player model"
 default = ""
 help = "Path to the riichi-4p Mikiri model package."
 
+[settings.mikiri_model_4p_h]
+type = "string"
+label = "Miai 4-player H model"
+default = ""
+help = "Optional path to the independent riichi-4p-H Mikiri model. Used only when profile H is selected."
+
 [settings.mikiri_model_3p]
 type = "string"
 label = "Mikiri 3-player model"
@@ -69,10 +102,11 @@ default = ""
 help = "Path to the riichi-3p Mikiri model package."
 
 [settings.mikiri_bot_id]
-type = "string"
-label = "Mikiri bot profile"
+type = "enum"
+label = "Miai bot profile"
 default = "B"
-help = "Bot ID from the Mikiri bot catalog."
+choices = ["A", "B", "C", "H"]
+help = "Select A/B/C/H. Profile H uses its independent model in 4-player games; 3-player games use B if H is selected."
 
 [settings.mortal_command_4p]
 type = "string"

@@ -22,7 +22,7 @@ class PxrAdapterTests(unittest.TestCase):
 
     def test_riichi_discard_is_distinguished(self):
         item = MODULE.format_suggestion({"type": "reach_dahai", "pai": "4p"})["meta"]["show"]["items"][0]
-        self.assertEqual(item["label"], "Riichi · discard 4p")
+        self.assertEqual(item["label"], "Riichi discard 4p")
 
     def test_call_includes_consumed_tiles_for_matching(self):
         item = MODULE.format_suggestion({
@@ -56,6 +56,40 @@ class PxrAdapterTests(unittest.TestCase):
         result = MODULE.act_with_events(Player(), Obs(), [])
         self.assertEqual(result["type"], "reach_dahai")
         self.assertEqual(result["pai"], "7z")
+
+    def test_riichi_without_action_tile_recovers_discard_from_policy_index(self):
+        class RiichiAction:
+            action_type = 5
+            tile = None
+
+            def to_mjai(self):
+                return '{"actor":1,"type":"reach"}'
+
+        class DiscardAction:
+            action_type = 0
+            tile = 17
+
+        class Player:
+            def _choose(self, n):
+                return [41]
+
+            def _act(self, turns):
+                self.turns = turns
+                self._choose(None)
+                return [RiichiAction()]
+
+        class Obs:
+            player_id = 1
+            drawn_tile = None
+
+            def legal_actions(self):
+                return [DiscardAction()]
+
+        player = Player()
+        result = MODULE.act_with_events(player, Obs(), [])
+        self.assertEqual(result["type"], "reach_dahai")
+        self.assertEqual(result["pai"], "5m")
+        self.assertTrue(callable(player._choose))
 
     def test_act_with_events_preserves_mjai_json_lines(self):
         class Action:
@@ -133,6 +167,28 @@ class PxrAdapterTests(unittest.TestCase):
             player.turns[0][3],
             ['{"type":"tsumo","actor":1,"pai":"8p"}'],
         )
+
+
+    def test_ankan_hud_does_not_duplicate_the_kan_tile(self):
+        item = MODULE.format_suggestion({
+            "type": "ankan", "pai": "3s",
+            "consumed": ["3s", "3s", "3s", "3s"],
+        })["meta"]["show"]["items"][0]
+        self.assertEqual(item["pais"], ["3s", "3s", "3s", "3s"])
+
+    def test_decision_events_keeps_ankan_and_rinshan_tsumo_in_same_delta(self):
+        class Obs:
+            def new_events(self):
+                return [
+                    '{"type":"ankan","actor":0,"consumed":["3s","3s","3s","3s"]}',
+                    '{"type":"tsumo","actor":0,"pai":"6p"}',
+                ]
+
+        events = MODULE.decision_events(Obs())
+        self.assertEqual(len(events), 2)
+        self.assertIn('"type":"ankan"', events[0])
+        self.assertIn('"type":"tsumo"', events[1])
+
 
 
 if __name__ == "__main__":

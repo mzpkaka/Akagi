@@ -53,14 +53,28 @@ def format_suggestion(action: dict) -> dict:
     kind = str(action.get("type") or "none")
     pai = action.get("pai")
     consumed = action.get("consumed") or []
-    tiles = ([str(pai)] if pai else []) + [str(tile) for tile in consumed]
+    if kind == "chi" and not consumed:
+        full_tiles = action.get("pais") or action.get("tiles") or []
+        if isinstance(full_tiles, (list, tuple)) and len(full_tiles) == 3:
+            remaining = [str(tile) for tile in full_tiles]
+            called = str(pai) if pai is not None else ""
+            if called in remaining:
+                remaining.remove(called)
+                consumed = remaining
+    # Ankan's pai identifies the kan kind; consumed already contains
+    # the four physical tiles. Do not display the kind tile a fifth time.
+    tiles = (
+        [str(tile) for tile in consumed]
+        if kind == "ankan"
+        else ([str(pai)] if pai else []) + [str(tile) for tile in consumed]
+    )
 
     if kind == "none":
         label, note = "Skip", "Pass"
     elif kind == "dahai":
         label, note = f"Discard {pai}" if pai else "Discard", ""
     elif kind == "reach_dahai":
-        label, note = f"Riichi · discard {pai}" if pai else "Riichi", ""
+        label, note = f"Riichi discard {pai}" if pai else "Riichi", ""
     elif kind in ("chi", "pon", "daiminkan", "ankan", "kakan"):
         label, note = kind.replace("_", " ").title(), ""
     else:
@@ -74,6 +88,8 @@ def format_suggestion(action: dict) -> dict:
     }
     if tiles:
         row["pais"] = tiles
+    if consumed:
+        row["consumed"] = [str(tile) for tile in consumed]
     if action.get("target") is not None:
         row["target"] = action["target"]
     return {
@@ -103,12 +119,61 @@ def act_with_events(player, obs, events: list[dict]) -> dict:
                 json.dumps(event, ensure_ascii=False, separators=(",", ":"))
             )
     # Use the selected legal action's tile directly for riichi.
-    action = player._act([(0, obs.player_id, obs, event_lines)])[0]
+    chosen_indices = []
+    original_choose = getattr(player, "_choose", None)
+    if callable(original_choose):
+        def capture_choose(n):
+            indices = original_choose(n)
+            chosen_indices.extend(int(index) for index in indices)
+            return indices
+        player._choose = capture_choose
+    # Temporary 4P ankan diagnostics: log inputs immediately before Rust.
+    ankan_events = []
+    for line in event_lines:
+        try:
+            event = json.loads(line)
+        except (TypeError, json.JSONDecodeError):
+            continue
+        if isinstance(event, dict) and event.get("type") == "ankan":
+            ankan_events.append(event)
+
+    if ankan_events:
+        hand_ids = [int(x) for x in obs.hand]
+        hand_counts = [sum(1 for x in hand_ids if x // 4 == k) for k in range(34)]
+        drawn_id = None if obs.drawn_tile is None else int(obs.drawn_tile)
+        legal = obs.legal_actions()
+        print(
+            "[pxr-adapter] ANKAN-INPUT "
+            + json.dumps({
+                "seat": int(obs.player_id),
+                "hand_len": len(hand_ids),
+                "hand_ids": hand_ids,
+                "hand_counts_34": hand_counts,
+                "drawn_tile_id": drawn_id,
+                "own_melds": repr(obs.melds[int(obs.player_id)]),
+                "legal_actions": repr(legal),
+                "ankan_events": ankan_events,
+            }, ensure_ascii=False, separators=(",", ":")),
+            file=sys.stderr,
+            flush=True,
+        )
+
+    try:
+        action = player._act([(0, obs.player_id, obs, event_lines)])[0]
+    finally:
+        if callable(original_choose):
+            player._choose = original_choose
 
     result = action.to_mjai()
     result = dict(json.loads(result) if isinstance(result, str) else result)
 
-    if int(action.action_type) == int(__import__("riichienv").ActionType.RIICHI):
+    action_types = __import__("riichienv").ActionType
+    if int(action.action_type) == int(action_types.TSUMO):
+        result["type"] = "tsumo"
+    elif int(action.action_type) == int(action_types.RON):
+        result["type"] = "hora"
+
+    if int(action.action_type) == int(action_types.RIICHI):
         if action.tile is not None:
             from pxr_mahjong.game.tiles import kind_name
 
@@ -123,16 +188,36 @@ def act_with_events(player, obs, events: list[dict]) -> dict:
                 "P": "5z", "F": "6z", "C": "7z",
             }.get(tile_name, tile_name)
         else:
-            print(
-                "[pxr-adapter] RIICHI action has no declaration tile",
-                file=sys.stderr,
-                flush=True,
-            )
+            from pxr_mahjong.game.actions import KAN0, RIICHI0, discard_of
+
+            if chosen_indices and RIICHI0 <= chosen_indices[0] < KAN0:
+                declaration = discard_of(
+                    obs.legal_actions(),
+                    chosen_indices[0] - RIICHI0,
+                    obs.drawn_tile,
+                )
+                tile_id = int(declaration.tile)
+                from pxr_mahjong.game.tiles import kind_name
+
+                result["type"] = "reach_dahai"
+                tile_name = kind_name(tile_id // 4, tile_id in (16, 52, 88))
+                result["pai"] = {
+                    "E": "1z", "S": "2z", "W": "3z", "N": "4z",
+                    "P": "5z", "F": "6z", "C": "7z",
+                }.get(tile_name, tile_name)
+            else:
+                print(
+                    "[pxr-adapter] RIICHI declaration tile could not be recovered",
+                    file=sys.stderr,
+                    flush=True,
+                )
 
     print(
         f"[pxr-adapter] decision action_type={int(action.action_type)} "
         f"tile={action.tile!r} result_type={result.get('type')} "
-        f"pai={result.get('pai')!r}",
+        f"pai={result.get('pai')!r} "
+        f"consumed={result.get('consumed')!r} "
+        f"target={result.get('target')!r}",
         file=sys.stderr,
         flush=True,
     )
@@ -143,6 +228,15 @@ def act_with_events(player, obs, events: list[dict]) -> dict:
             obs.drawn_tile is not None and action.tile == obs.drawn_tile
         )
     return result
+
+
+def decision_events(obs) -> list:
+    """Return the incremental MJAI events belonging to this observation."""
+    getter = getattr(obs, "new_events", None)
+    if not callable(getter):
+        return []
+    events = getter()
+    return list(events) if events else []
 
 
 def main() -> None:
@@ -213,11 +307,14 @@ def main() -> None:
                     continue
 
                 if env is not None:
-                    current_log = env.mjai_log
+                    current_log = list(env.mjai_log)
                     if len(current_log) < last_log_len:
                         pending_events.clear()
                         last_log_len = 0
-                    pending_events.extend(event for event in current_log[last_log_len:] if event.get("type") != "start_game")
+                    pending_events.extend(
+                        item for item in current_log[last_log_len:]
+                        if not (isinstance(item, dict) and item.get("type") == "start_game")
+                    )
                     last_log_len = len(current_log)
 
                 print(
