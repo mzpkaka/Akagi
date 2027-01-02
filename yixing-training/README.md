@@ -34,3 +34,6 @@ The reference rules are inspected from [oracis/yixing-mahjong](https://github.co
 6. Versioned checkpoints, TensorBoard metrics, reproducible configs, and export.
 
 No model is considered stronger based on raw win rate alone; promotion must use paired fixed-seed seat rotations and confidence intervals.
+
+
+CI runs formatting and unit tests for this workspace on every change to `yixing-training/**`.
